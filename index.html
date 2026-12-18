@@ -84,6 +84,22 @@ h2{font-size:15px;color:#0b3c6f;margin:16px 0 10px;display:flex;align-items:cent
 .alb{margin-left:auto;background:#d64545;color:#fff;border-radius:10px;font-size:12px;font-weight:700;padding:1px 8px}
 .tms{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px}.tms.dos{grid-template-columns:1fr 1fr}
 .tm{background:#f2f8fd;border-radius:8px;padding:5px 8px}.tm span{font-size:10px;color:#4a6584;display:block}.tm b{font-size:14px;color:#0b3c6f;font-variant-numeric:tabular-nums}.tm small{font-size:10px;color:#4a6584;margin-left:3px;font-weight:600}
+
+.clic{cursor:pointer;transition:transform .1s}.clic:active{transform:scale(.98)}.k.clic .s{color:#1565c0;font-weight:600}
+#hoja{display:none}#hoja.on{display:block}
+.hfondo{position:fixed;inset:0;background:rgba(11,60,111,.35);z-index:20}
+.hpanel{position:fixed;left:0;right:0;bottom:0;max-height:92vh;background:#eaf4fb;border-radius:18px 18px 0 0;z-index:21;display:flex;flex-direction:column;box-shadow:0 -6px 24px rgba(11,60,111,.25);animation:sube .2s ease-out}
+@keyframes sube{from{transform:translateY(40px);opacity:.6}to{transform:none;opacity:1}}
+.hcab{display:flex;align-items:center;gap:10px;padding:14px 16px;background:linear-gradient(100deg,#0b3c6f,#1565c0);color:#fff;border-radius:18px 18px 0 0}
+.hcab b{flex:1;font-size:16px}.hcab button{background:rgba(255,255,255,.18);border:0;color:#fff;width:32px;height:32px;border-radius:50%;font-size:16px}
+.hcont{overflow-y:auto;padding:12px 12px calc(20px + env(safe-area-inset-bottom))}
+.rss{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
+.rs{background:#fff;border-radius:10px;padding:8px 10px;box-shadow:0 1px 4px rgba(11,60,111,.08)}.rs span{font-size:11px;color:#4a6584;display:flex;align-items:center;gap:5px}.rs span i{width:9px;height:9px;border-radius:3px;display:inline-block}
+.rs b{font-size:18px;color:#0b3c6f;display:block}.rs b small{font-size:11px;color:#4a6584;font-weight:600}.rs em{font-style:normal;font-size:11px;color:#4a6584}.rs em.mal{color:#c0392b;font-weight:600}.rs em.bien{color:#1f8a55;font-weight:600}
+.bss{display:grid;gap:10px}.bs{background:#fff;border-radius:12px;border-top:5px solid #0b3c6f;padding:10px 12px;cursor:pointer;box-shadow:0 2px 8px rgba(11,60,111,.08)}.bs.off{opacity:.6;cursor:default;border-top-color:#9aa5b1}
+.bsh{display:flex;align-items:center;gap:8px}.bsh b{font-size:16px;color:#0b3c6f;flex:1}.bsu{font-size:12px;color:#4a6584}
+.bsm{display:grid;grid-template-columns:1fr 1fr;gap:4px 10px;margin-top:8px;font-size:13px}.bsm span{display:flex;align-items:center;gap:5px}.bsm i{width:9px;height:9px;border-radius:3px;display:inline-block}.bsm b{color:#0b3c6f}
+.bsv{margin-top:8px;font-size:13px;font-weight:600;color:#1565c0}
 </style>
 </head>
 <body>
@@ -176,6 +192,11 @@ h2{font-size:15px;color:#0b3c6f;margin:16px 0 10px;display:flex;align-items:cent
   function tipoDe(datos) { return actual === VG ? 'vg' : datos && datos.pozos ? 'tabla' : 'base'; }
   function infoPantalla(p) { for (var i = 0; i < pantallas.length; i++) if (pantallas[i].pantalla === p) return pantallas[i]; return null; }
 
+  function irA(p) {
+    if (!p || p === actual) return; actual = p; S.ultimaPantalla = p; guardar(); ultimo = null; hR.dep = 'todos'; hT.pozo = 'todos'; tBusca = ''; tFiltro = 'todos';
+    pintarNav(); $('titulo').textContent = actual; window.scrollTo(0, 0);
+    if (vista === 'vivo') { $('app').innerHTML = '<div class="vacio">Cargando…</div>'; actualizar(); } else { pintarHist(); actualizar(true); }
+  }
   function pintarNav() {
     var porBase = {}; pantallas.forEach(function (x) { if (x.pantalla !== VG) { var c = codigoDe(x.pantalla); (porBase[c] = porBase[c] || []).push(x.pantalla); } });
     var codAct = actual === VG ? null : codigoDe(actual);
@@ -193,7 +214,7 @@ h2{font-size:15px;color:#0b3c6f;margin:16px 0 10px;display:flex;align-items:cent
     }
     $('nav').innerHTML = h;
     Array.prototype.forEach.call(document.querySelectorAll('#nav [data-p]'), function (b) {
-      b.onclick = function () { var p = b.getAttribute('data-p'); if (p === actual) return; actual = p; S.ultimaPantalla = p; guardar(); ultimo = null; hR.dep = 'todos'; hT.pozo = 'todos'; tBusca = ''; tFiltro = 'todos'; pintarNav(); $('titulo').textContent = actual; if (vista === 'vivo') { $('app').innerHTML = '<div class="vacio">Cargando…</div>'; actualizar(); } else { pintarHist(); actualizar(true); } };
+      b.onclick = function () { irA(b.getAttribute('data-p')); };
     });
     var act = document.querySelector('#nav .act'); if (act && act.scrollIntoView) try { act.scrollIntoView({ inline: 'center', block: 'nearest' }); } catch (e) {}
   }
@@ -276,18 +297,121 @@ h2{font-size:15px;color:#0b3c6f;margin:16px 0 10px;display:flex;align-items:cent
     if (tipo === 'tabla') return pintarTabla(D);
     var grupos = tipo === 'vg' ? ['oeste', 'norte', 'sur'].filter(function (k) { return D[k]; }) : gruposDe(D), g = tipo === 'vg' ? D.global : null;
     if (!g || g.total == null) { g = { total: 0, marcha: 0, parados: 0, fs: 0, caudal: 0, fgw: 0, fnodo: 0 }; var ps = 0, np = 0; grupos.forEach(function (k) { var x = D[k] || {}; for (var c in g) g[c] += x[c] || 0; if (x.presion != null) { ps += x.presion; np++; } }); g.presion = np ? ps / np : null; }
+    var vgc = tipo === 'vg';
+    function k2(m, html) { return vgc ? html.replace('<div class="k">', '<div class="k clic" data-m="' + m + '">') : html; }
     var h = avisoViejo() + '<div class="kpis">' +
-      kpi(ICO.pozo, '#e3f0fb', '#1565c0', 'Pozos', f1(g.total)) +
-      kpi(ICO.marcha, '#e4f6ec', '#1f8a55', 'En marcha', f1(g.marcha), '', pct(g.marcha, g.total)) +
-      kpi(ICO.parado, '#fdf1dc', '#a86b00', 'Parados', f1(g.parados), '', pct(g.parados, g.total)) +
+      k2('pozos', kpi(ICO.pozo, '#e3f0fb', '#1565c0', 'Pozos', f1(g.total), '', vgc ? 'Ver historial ›' : '')) +
+      k2('marcha', kpi(ICO.marcha, '#e4f6ec', '#1f8a55', 'En marcha', f1(g.marcha), '', pct(g.marcha, g.total) + (vgc ? ' · historial ›' : ''))) +
+      k2('parados', kpi(ICO.parado, '#fdf1dc', '#a86b00', 'Parados', f1(g.parados), '', pct(g.parados, g.total) + (vgc ? ' · historial ›' : ''))) +
       kpi(ICO.fs, '#eef1f4', '#5b6875', 'Fuera serv.', f1(g.fs)) +
-      kpi(ICO.caudal, '#e3f4fc', '#0f7fb5', 'Caudal', f1(g.caudal), 'm³/h') +
-      kpi(ICO.presion, '#e3f0fb', '#1565c0', 'Presión', f1(g.presion, 1), 'mca') + '</div>' +
+      k2('caudal', kpi(ICO.caudal, '#e3f4fc', '#0f7fb5', 'Caudal', f1(g.caudal), 'm³/h', vgc ? 'Ver historial ›' : '')) +
+      k2('presion', kpi(ICO.presion, '#e3f0fb', '#1565c0', 'Presión', f1(g.presion, 1), 'mca', vgc ? 'Ver historial ›' : '')) + '</div>' +
       '<div class="alertas"><div class="al' + (g.fgw ? ' mal' : '') + '"><span class="ic">' + ICO.red + '</span><div><b>' + f1(g.fgw) + '</b><span>Falla gateway</span></div></div>' +
       '<div class="al' + (g.fnodo ? ' mal' : '') + '"><span class="ic">' + ICO.red + '</span><div><b>' + f1(g.fnodo) + '</b><span>Falla nodo</span></div></div></div>' +
       '<h2>' + (tipo === 'vg' ? 'Departamentos' : 'Detalle') + '</h2><div class="deps">' +
-      grupos.map(function (k, i) { return tipo === 'vg' ? tarjeta(INFO[k].nom, INFO[k].sub, INFO[k].c, D[k]) : tarjeta(nombreGrupo(D, k), '', CARD[i % 4], D[k] || {}); }).join('') + '</div>';
+      grupos.map(function (k, i) { return tipo === 'vg' ? tarjeta(INFO[k].nom, INFO[k].sub, INFO[k].c, D[k]).replace('<div class="d">', '<div class="d clic" data-dep="' + k + '">').replace('</small>', ' · ver bases ›</small>') : tarjeta(nombreGrupo(D, k), '', CARD[i % 4], D[k] || {}); }).join('') + '</div>';
     $('app').innerHTML = h;
+    if (vgc) {
+      Array.prototype.forEach.call(document.querySelectorAll('[data-m]'), function (x) { x.onclick = function () { abrirMetrica(x.getAttribute('data-m')); }; });
+      Array.prototype.forEach.call(document.querySelectorAll('[data-dep]'), function (x) { x.onclick = function () { abrirDepto(x.getAttribute('data-dep')); }; });
+    }
+  }
+
+  /* ---------- hoja inferior: historial por indicador y bases de cada departamento ---------- */
+  var DEP_BASES = { oeste: ['PAO', 'PAMO', 'PAME', 'PAMR'], norte: ['PAN', 'PASM'], sur: ['PAA', 'PAPP', 'PAFV'] };
+  var LDEP = { oeste: '#257de0', norte: '#f47230', sur: '#00b894' };
+  var MET = {
+    pozos: { t: 'Pozos · historial general' },
+    marcha: { t: 'Pozos en marcha', u: 'pozos', dec: 0, esc: true, col: '#2bb673', bueno: 1 },
+    parados: { t: 'Pozos parados', u: 'pozos', dec: 0, esc: true, col: '#e8a317', bueno: -1 },
+    caudal: { t: 'Caudal total', u: 'm³/h', dec: 0, col: '#0f7fb5' },
+    presion: { t: 'Presión promedio', u: 'mca', dec: 1, col: '#1565c0' }
+  };
+  var hoja = { m: null, horas: 6 };
+  function abrirHoja(titulo, html) {
+    var sh = $('hoja'); if (!sh) { sh = document.createElement('div'); sh.id = 'hoja'; document.body.appendChild(sh); }
+    sh.innerHTML = '<div class="hfondo"></div><div class="hpanel"><div class="hcab"><b id="hTit"></b><button id="hCerrar" aria-label="Cerrar">✕</button></div><div class="hcont" id="hCont"></div></div>';
+    $('hTit').textContent = titulo; $('hCont').innerHTML = html; sh.className = 'on'; document.body.style.overflow = 'hidden';
+    sh.querySelector('.hfondo').onclick = cerrarHoja; $('hCerrar').onclick = cerrarHoja;
+  }
+  function cerrarHoja() { var sh = $('hoja'); if (sh) { sh.className = ''; sh.innerHTML = ''; } document.body.style.overflow = ''; }
+  function valGlobal(datos, c) {
+    var g = (datos || {}).global; if (g && g[c] != null) return g[c];
+    var s = 0, n = 0; ['oeste', 'norte', 'sur'].forEach(function (k) { var x = (datos || {})[k]; if (x && x[c] != null) { s += x[c]; n++; } });
+    return n ? (c === 'presion' ? s / n : s) : null;
+  }
+  function abrirMetrica(m) {
+    hoja.m = m; var M = MET[m];
+    abrirHoja(M.t, '<div class="chips" id="hjChips">' + [[1, '1 h'], [6, '6 h'], [12, '12 h'], [24, '24 h'], [168, '7 días']].map(function (c) { return '<button class="ch' + (hoja.horas === c[0] ? ' on' : '') + '" data-hh="' + c[0] + '">' + c[1] + '</button>'; }).join('') + '</div><div id="hjCuerpo"><div class="vacio">Cargando…</div></div>');
+    Array.prototype.forEach.call(document.querySelectorAll('[data-hh]'), function (b) { b.onclick = function () { hoja.horas = +b.getAttribute('data-hh'); abrirMetrica(m); }; });
+    var hasta = Date.now(), desde = hasta - hoja.horas * 36e5;
+    rango(VG, desde, hasta).then(function (rows) { if (hoja.m !== m || !$('hjCuerpo')) return; cuerpoMetrica(m, rows, desde, hasta); })
+      .catch(function (e) { if ($('hjCuerpo')) $('hjCuerpo').innerHTML = '<div class="vacio">' + esc(traducir(e)) + '</div>'; });
+  }
+  function resumen(pts, dec, u) {
+    var v = pts.filter(function (p) { return p[1] != null; }); if (!v.length) return '';
+    var mn = v[0], mx = v[0], s = 0; v.forEach(function (p) { if (p[1] < mn[1]) mn = p; if (p[1] > mx[1]) mx = p; s += p[1]; });
+    var act = v[v.length - 1];
+    function c(t, val, sub) { return '<div class="rs"><span>' + t + '</span><b>' + f1(val, dec) + ' <small>' + u + '</small></b>' + (sub ? '<em>' + sub + '</em>' : '') + '</div>'; }
+    return '<div class="rss">' + c('Actual', act[1], hhmm(act[0])) + c('Mínimo', mn[1], hhmm(mn[0], true)) + c('Máximo', mx[1], hhmm(mx[0], true)) + c('Promedio', s / v.length, '') + '</div>';
+  }
+  function cuerpoMetrica(m, rows, desde, hasta) {
+    tipsDatos = tipsDatos || [];
+    var nota = '<div class="hnota">' + rows.length + ' registros. Hay datos solo de los momentos en que la PC del trabajo estuvo enviando.</div>';
+    if (!rows.length) { $('hjCuerpo').innerHTML = nota + '<div class="vacio">No hay registros en ese período.</div>'; return; }
+    function ptsG(c) { return rows.map(function (r) { return [new Date(r.ts).getTime(), valGlobal(r.datos, c)]; }); }
+    var h = nota;
+    if (m === 'pozos') {
+      ['marcha', 'parados', 'caudal', 'presion'].forEach(function (c) {
+        var M = MET[c], pts = ptsG(c);
+        h += '<h2>' + M.t + '</h2>' + resumen(pts, M.dec, M.u) + grafico([{ nom: 'Total', col: M.col, pts: pts }], M.t, M.u, desde, hasta, M.dec, M.esc);
+      });
+    } else {
+      var M = MET[m], pts = ptsG(m);
+      var series = [{ nom: m === 'presion' ? 'Promedio' : 'Total', col: '#0b3c6f', pts: pts }].concat(['oeste', 'norte', 'sur'].map(function (k) {
+        return { nom: INFO[k].nom, col: LDEP[k], pts: rows.map(function (r) { var x = (r.datos || {})[k]; return [new Date(r.ts).getTime(), x && x[m] != null ? x[m] : null]; }) };
+      }));
+      h += resumen(pts, M.dec, M.u) + grafico(series, M.t, M.u, desde, hasta, M.dec, M.esc);
+      h += '<h2>Por departamento</h2><div class="rss">' + ['oeste', 'norte', 'sur'].map(function (k) {
+        var v = rows.map(function (r) { var x = (r.datos || {})[k]; return x ? x[m] : null; }).filter(function (x) { return x != null; });
+        var a = v[0], b = v[v.length - 1], d = a == null || b == null ? null : Math.round((b - a) * 10) / 10;
+        var cl = !d || !M.bueno ? '' : (d * M.bueno > 0 ? 'bien' : 'mal');
+        return '<div class="rs"><span><i style="background:' + LDEP[k] + '"></i>' + INFO[k].nom + '</span><b>' + f1(b, M.dec) + ' <small>' + M.u + '</small></b><em class="' + cl + '">' + (d == null ? '' : d === 0 ? 'sin cambio' : (d > 0 ? '▲ +' : '▼ ') + f1(d, M.dec) + ' en el período') + '</em></div>';
+      }).join('') + '</div>';
+      if (m === 'marcha' || m === 'parados') {
+        var ev = [];
+        for (var j = 1; j < rows.length; j++) {
+          var p = rows[j - 1], q = rows[j], tq = new Date(q.ts).getTime();
+          ['oeste', 'norte', 'sur'].forEach(function (k) {
+            var a = ((p.datos || {})[k] || {})[m], b = ((q.datos || {})[k] || {})[m];
+            if (a != null && b != null && a !== b) ev.push({ t: tq, k: k, txt: MET[m].t.replace('Pozos ', '') + ' ' + f1(a) + ' → ' + f1(b), mal: (b - a) * MET[m].bueno < 0 });
+          });
+        }
+        ev.reverse();
+        h += '<h2>Cambios</h2><div class="evs">' + listaEventos(ev, hasta - desde > 864e5, function (e) { return '<span class="dp" style="border-color:' + LDEP[e.k] + ';color:' + LDEP[e.k] + '">' + INFO[e.k].nom + '</span>'; }) + '</div>';
+      }
+    }
+    $('hjCuerpo').innerHTML = h; atarTips();
+  }
+  function abrirDepto(k) {
+    var bases = DEP_BASES[k] || [];
+    abrirHoja('Departamento ' + INFO[k].nom + ' · ' + INFO[k].sub, '<div class="hnota">Tocá una base para abrir su pantalla. Los datos de cada base son de la última vez que estuvo abierta en la PC del trabajo.</div><div class="bss" id="bss">' +
+      bases.map(function (b) { return '<div class="bs" data-b="' + b + '"><div class="bsh"><b>' + b + '</b><span class="bsu">Cargando…</span></div><div class="bsd"></div></div>'; }).join('') + '</div>');
+    bases.forEach(function (b) {
+      var lista = pantallas.map(function (x) { return x.pantalla; }).filter(function (t) { return codigoDe(t) === b; });
+      var gen = lista.filter(function (t) { return t === baseDe(t); })[0] || lista.sort(function (a, c) { return a.length - c.length; })[0];
+      var el = document.querySelector('.bs[data-b="' + b + '"]'); if (!el) return;
+      if (!gen) { el.className = 'bs off'; el.querySelector('.bsu').textContent = 'Sin datos todavía'; el.querySelector('.bsd').innerHTML = '<span class="hnota">Abrí esta base en la PC del trabajo con Mi vista activo para que empiece a registrarse.</span>'; return; }
+      el.onclick = function () { cerrarHoja(); irA(gen); };
+      ultimaDe(gen).then(function (r) {
+        var D = (r && r.datos) || {}, gs = gruposDe(D), g = { total: 0, marcha: 0, parados: 0, fs: 0, caudal: 0 }, ps = 0, np = 0;
+        gs.forEach(function (x) { var v = D[x] || {}; for (var c in g) g[c] += v[c] || 0; if (v.presion != null) { ps += v.presion; np++; } });
+        var min = r ? Math.round((Date.now() - new Date(r.ts).getTime()) / 60000) : null;
+        el.querySelector('b').textContent = gen;
+        el.querySelector('.bsu').textContent = r ? (min < 3 ? 'En vivo' : 'Dato de hace ' + hace(min)) : 'Sin datos';
+        el.querySelector('.bsd').innerHTML = r && gs.length ? '<div class="bsm"><span><i style="background:#2bb673"></i>En marcha <b>' + f1(g.marcha) + '</b></span><span><i style="background:#e8a317"></i>Parados <b>' + f1(g.parados) + '</b></span><span>Caudal <b>' + f1(g.caudal) + '</b> m³/h</span><span>Presión <b>' + (np ? f1(ps / np, 1) : '–') + '</b> mca</span></div><div class="bsv">Ver base ›</div>' : '<div class="bsv">Ver base ›</div>';
+      }).catch(function () { el.querySelector('.bsu').textContent = ''; });
+    });
   }
 
   /* ---------- pantallas de pozos (tabla) ---------- */
