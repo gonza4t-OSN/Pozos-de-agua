@@ -100,6 +100,7 @@ h2{font-size:15px;color:#0b3c6f;margin:16px 0 10px;display:flex;align-items:cent
 .bsh{display:flex;align-items:center;gap:8px}.bsh b{font-size:16px;color:#0b3c6f;flex:1}.bsu{font-size:12px;color:#4a6584}
 .bsm{display:grid;grid-template-columns:1fr 1fr;gap:4px 10px;margin-top:8px;font-size:13px}.bsm span{display:flex;align-items:center;gap:5px}.bsm i{width:9px;height:9px;border-radius:3px;display:inline-block}.bsm b{color:#0b3c6f}
 .bsv{margin-top:8px;font-size:13px;font-weight:600;color:#1565c0}
+.pzv{margin-top:8px;font-size:12px;font-weight:600;color:#1565c0}
 </style>
 </head>
 <body>
@@ -393,6 +394,42 @@ h2{font-size:15px;color:#0b3c6f;margin:16px 0 10px;display:flex;align-items:cent
     }
     $('hjCuerpo').innerHTML = h; atarTips();
   }
+  var hojaPz = { pz: null, horas: 6 };
+  function abrirPozo(pz) {
+    hojaPz.pz = pz; var pant = actual;
+    abrirHoja(pz + ' · ' + pant.split(' - ').slice(2).join(' - ') + ' (' + codigoDe(pant) + ')', '<div class="chips">' + [[1, '1 h'], [6, '6 h'], [12, '12 h'], [24, '24 h'], [168, '7 días']].map(function (c) { return '<button class="ch' + (hojaPz.horas === c[0] ? ' on' : '') + '" data-hp="' + c[0] + '">' + c[1] + '</button>'; }).join('') + '</div><div id="hjCuerpo"><div class="vacio">Cargando…</div></div>');
+    Array.prototype.forEach.call(document.querySelectorAll('[data-hp]'), function (b) { b.onclick = function () { hojaPz.horas = +b.getAttribute('data-hp'); abrirPozo(pz); }; });
+    var hasta = Date.now(), desde = hasta - hojaPz.horas * 36e5;
+    Promise.all([rango(pant, desde, hasta), previa(pant, desde)]).then(function (r) {
+      if (hojaPz.pz !== pz || !$('hjCuerpo')) return;
+      var rows = r[0].filter(function (o) { return ((o.datos || {}).pozos || {})[pz]; }), prev = r[1] && ((r[1].datos || {}).pozos || {})[pz] ? r[1] : null;
+      var nota = '<div class="hnota">' + rows.length + ' registros. Esta pantalla tiene datos solo de los momentos en que estuvo abierta en la PC del trabajo (o en el recorrido automático).</div>';
+      if (!rows.length) { $('hjCuerpo').innerHTML = nota + '<div class="vacio">No hay registros de este pozo en ese período.</div>'; return; }
+      function v(o, i) { var x = ((o.datos || {}).pozos || {})[pz]; return x && x[i] != null ? x[i] : null; }
+      function pts(i) { return rows.map(function (o) { return [new Date(o.ts).getTime(), v(o, i)]; }); }
+      var ult = rows[rows.length - 1], e = v(ult, 0) || 0, al = v(ult, 4) || 0;
+      var h = nota + '<div class="rss"><div class="rs"><span>Estado actual</span><b style="color:' + EST_COL[e] + '">' + EST_TX[e] + '</b><em>' + hhmm(new Date(ult.ts).getTime(), true) + '</em></div><div class="rs"><span>Alarmas</span><b style="color:' + (al ? '#c0392b' : '#0b3c6f') + '">' + f1(al) + '</b></div></div>';
+      var tMarcha = 0, tTot = 0;
+      for (var j = 0; j < rows.length; j++) { var t0 = new Date(rows[j].ts).getTime(), t1 = j + 1 < rows.length ? new Date(rows[j + 1].ts).getTime() : Math.min(hasta, Date.now()); if (t1 - t0 > 6 * 60000) t1 = t0 + 2 * 60000; tTot += t1 - t0; if (v(rows[j], 0) === 1) tMarcha += t1 - t0; }
+      if (tTot) h += '<div class="hnota">En marcha el <b>' + Math.round(tMarcha * 100 / tTot) + '%</b> del tiempo registrado en el período.</div>';
+      h += '<div class="grs">' + franjas(rows, [pz], desde, hasta);
+      [[1, 'Presión', 'mca', 2, '#1565c0'], [2, 'Caudal', 'm³/h', 0, '#0f7fb5'], [6, 'Corriente promedio', 'A', 1, '#6a4ce2'], [5, 'Tensión promedio', 'V', 0, '#f47230'], [3, 'Volumen de cloro', 'l', 0, '#00b894']].forEach(function (c) {
+        var p = pts(c[0]); if (!p.some(function (x) { return x[1] != null; })) return;
+        h += resumen(p, c[3], c[2]) + grafico([{ nom: pz, col: c[4], pts: p }], c[1], c[2], desde, hasta, c[3]);
+      });
+      h += '</div>';
+      var ev = [], base = prev ? [prev].concat(rows) : rows;
+      for (var k = 1; k < base.length; k++) {
+        var a = v(base[k - 1], 0), b = v(base[k], 0), aa = v(base[k - 1], 4), bb = v(base[k], 4), tq = new Date(base[k].ts).getTime(), cam = [], mal = false;
+        if (a != null && b != null && a !== b) { cam.push(EST_TX[a] + ' → ' + EST_TX[b]); if (b !== 1) mal = true; }
+        if (aa != null && bb != null && aa !== bb) { cam.push('Alarmas ' + aa + ' → ' + bb); if (bb > aa) mal = true; }
+        if (cam.length) ev.push({ t: tq, txt: cam.join(' · '), mal: mal });
+      }
+      ev.reverse();
+      h += '<h2>Cambios</h2><div class="evs">' + listaEventos(ev, hasta - desde > 864e5, function () { return ''; }) + '</div>';
+      $('hjCuerpo').innerHTML = h; atarTips();
+    }).catch(function (e) { if ($('hjCuerpo')) $('hjCuerpo').innerHTML = '<div class="vacio">' + esc(traducir(e)) + '</div>'; });
+  }
   function abrirDepto(k) {
     var bases = DEP_BASES[k] || [];
     abrirHoja('Departamento ' + INFO[k].nom + ' · ' + INFO[k].sub, '<div class="hnota">Tocá una base para abrir su pantalla. Los datos de cada base son de la última vez que estuvo abierta en la PC del trabajo.</div><div class="bss" id="bss">' +
@@ -428,9 +465,9 @@ h2{font-size:15px;color:#0b3c6f;margin:16px 0 10px;display:flex;align-items:cent
     function met(l, v, u, dec) { return '<div class="tm"><span>' + l + '</span><b>' + (v == null ? '–' : f1(v, dec)) + (v != null && u ? '<small>' + u + '</small>' : '') + '</b></div>'; }
     var cards = vis.map(function (f) {
       var ec = EST_COL[f.e];
-      return '<div class="pz" style="border-top-color:' + ec + '"><div class="pzh"><b>' + esc(f.pozo) + '</b><span class="est" style="background:' + ec + '22;color:' + (f.e === 2 ? '#8a5a00' : ec) + '">' + EST_TX[f.e] + '</span>' + (f.al ? '<span class="alb">' + f.al + '</span>' : '') + '</div>' +
+      return '<div class="pz clic" data-pz="' + esc(f.pozo) + '" style="border-top-color:' + ec + '"><div class="pzh"><b>' + esc(f.pozo) + '</b><span class="est" style="background:' + ec + '22;color:' + (f.e === 2 ? '#8a5a00' : ec) + '">' + EST_TX[f.e] + '</span>' + (f.al ? '<span class="alb">' + f.al + '</span>' : '') + '</div>' +
         '<div class="tms">' + met('Presión', f.presion, 'mca', 2) + met('Caudal', f.caudal, 'm³/h') + met('Cloro', f.cloro, 'l') + '</div>' +
-        '<div class="tms dos">' + met('Tensión prom.', f.tension, 'V') + met('Corriente prom.', f.corriente, 'A', 1) + '</div></div>';
+        '<div class="tms dos">' + met('Tensión prom.', f.tension, 'V') + met('Corriente prom.', f.corriente, 'A', 1) + '</div><div class="pzv">Ver historial ›</div></div>';
     }).join('');
     $('app').innerHTML = avisoViejo() + '<div class="kpis">' +
       kpi(ICO.pozo, '#e3f0fb', '#1565c0', 'Pozos', f1(F.length)) +
@@ -442,6 +479,7 @@ h2{font-size:15px;color:#0b3c6f;margin:16px 0 10px;display:flex;align-items:cent
       '<div class="tctl"><div class="chips">' + chips + '</div><input id="tBusca" type="search" placeholder="Buscar pozo…" value="' + esc(tBusca) + '"></div>' +
       '<div class="pzs">' + (cards || '<div class="vacio">No hay pozos con ese filtro.</div>') + '</div>';
     Array.prototype.forEach.call(document.querySelectorAll('[data-tf]'), function (x) { x.onclick = function () { tFiltro = x.getAttribute('data-tf'); pintarTabla(D); }; });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-pz]'), function (x) { x.onclick = function () { abrirPozo(x.getAttribute('data-pz')); }; });
     var ib = $('tBusca'); ib.oninput = function () { tBusca = ib.value; var pos = ib.selectionStart; pintarTabla(D); var n = $('tBusca'); n.focus(); try { n.setSelectionRange(pos, pos); } catch (e) {} };
   }
 
@@ -552,12 +590,14 @@ h2{font-size:15px;color:#0b3c6f;margin:16px 0 10px;display:flex;align-items:cent
     function X(t) { return L + Math.max(0, Math.min(1, (t - desde) / (hasta - desde))) * pw; }
     pozos.forEach(function (pz, i) {
       var y = 4 + i * rowH; s += '<text x="' + (L - 6) + '" y="' + (y + 12) + '" text-anchor="end" class="lb" fill="#12304f">' + esc(pz) + '</text><rect x="' + L + '" y="' + y + '" width="' + pw + '" height="14" rx="3" fill="#f2f5f8"/>';
+      var seg = null;
+      function dib() { if (!seg) return; var x0 = X(seg.a), x1 = Math.max(X(seg.b), x0 + 1); s += '<rect x="' + x0.toFixed(1) + '" y="' + y + '" width="' + (x1 - x0).toFixed(1) + '" height="14" fill="' + EST_COL[seg.e] + '"><title>' + esc(pz) + ' · ' + EST_TX[seg.e] + ' · ' + hhmm(seg.a, true) + ' a ' + hhmm(seg.b, true) + '</title></rect>'; seg = null; }
       for (var k = 0; k < todas.length; k++) {
-        var x = ((todas[k].datos || {}).pozos || {})[pz]; if (!x) continue;
-        var t0 = new Date(todas[k].ts).getTime(), t1 = k + 1 < todas.length ? new Date(todas[k + 1].ts).getTime() : Math.min(hasta, Date.now()); if (t1 - t0 > 6 * 60000) t1 = t0 + 2 * 60000;
-        var x0 = X(t0), x1 = X(t1); if (x1 - x0 < 0.5) continue;
-        s += '<rect x="' + x0.toFixed(1) + '" y="' + y + '" width="' + (x1 - x0).toFixed(1) + '" height="14" fill="' + EST_COL[x[0] || 0] + '"/>';
+        var x = ((todas[k].datos || {}).pozos || {})[pz]; if (!x) { dib(); continue; }
+        var e = x[0] || 0, t0 = new Date(todas[k].ts).getTime(), t1 = k + 1 < todas.length ? new Date(todas[k + 1].ts).getTime() : Math.min(hasta, Date.now()); if (t1 - t0 > 6 * 60000) t1 = t0 + 2 * 60000;
+        if (seg && seg.e === e && t0 - seg.b <= 6 * 60000) seg.b = t1; else { dib(); seg = { e: e, a: t0, b: t1 }; }
       }
+      dib();
     });
     [0, 0.5, 1].forEach(function (p) { var tt = desde + (hasta - desde) * p; s += '<text x="' + X(tt) + '" y="' + (H - 4) + '" text-anchor="' + (p === 0 ? 'start' : p === 1 ? 'end' : 'middle') + '" class="ax">' + hhmm(tt, largo) + '</text>'; });
     var ley = '<div class="leg">' + [1, 2, 3, 0].map(function (c) { return '<span><i style="background:' + EST_COL[c] + '"></i>' + EST_TX[c] + '</span>'; }).join('') + '</div>';
