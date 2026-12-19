@@ -122,6 +122,13 @@ h2{font-size:15px;color:#0b3c6f;margin:16px 0 10px;display:flex;align-items:cent
 .pz.conal{animation:bal 1.6s ease-in-out infinite}@keyframes bal{0%,100%{background:#fff}50%{background:#fff1f1}}
 .dsp{display:grid;grid-template-columns:1fr auto;align-items:center;gap:2px 8px;margin-top:8px;font-size:12px;color:#4a6584}.dsp b{font-size:14px}.dspb{grid-column:1/-1;height:6px;border-radius:3px;background:#eef1f4;overflow:hidden}.dspb i{display:block;height:100%;border-radius:3px}
 .dsp.g{background:#fff;border-radius:12px;padding:10px 12px;margin:0 0 10px;box-shadow:0 2px 8px rgba(11,60,111,.08)}.dsp.g b{font-size:20px}.dsp.g small{grid-column:1/-1;color:#6b829a;font-size:11px}
+.alertas{grid-template-columns:1fr 1fr 1.25fr;gap:8px}
+.al{display:block;padding:8px 10px;border-left-width:4px}.al .alt{display:block;font-size:11px;color:#4a6584;line-height:1.2;min-height:26px}.al b{font-size:19px;margin-top:2px}.al em{display:block;font-style:normal;font-size:10.5px;color:#4a6584;line-height:1.25}
+.al.tot{border-left-color:#1565c0;background:#f0f6fd}.al.tot.mal{border-left-color:#d64545;background:#fdeeee}.al.tot b{font-size:22px}
+.dcom{display:grid;grid-template-columns:1fr auto;align-items:center;gap:2px 8px;margin-top:8px;font-size:12px;color:#4a6584}.dcom b{font-size:14px}
+.al.clic{cursor:pointer}
+.pzh+.dsp{margin:6px 0 10px;padding:6px 8px;background:#f4f8fc;border-radius:8px}
+.dcom span em{font-style:normal;font-size:11px;color:#6b829a}.al b small{font-size:12px;font-weight:600}
 </style>
 </head>
 <body>
@@ -304,7 +311,51 @@ h2{font-size:15px;color:#0b3c6f;margin:16px 0 10px;display:flex;align-items:cent
     if (!tot) s = '<circle cx="50" cy="50" r="' + r + '" fill="none" stroke="#dbe7f1" stroke-width="13"/>';
     return '<div class="dona"><svg viewBox="0 0 100 100" width="100" height="100">' + s + '</svg><div class="c"><div><b>' + pct(x.marcha, x.total || tot) + '</b><span>en marcha</span></div></div></div>';
   }
-  function tarjeta(nom, sub, color, x) {
+  /* disponibilidad de comunicación: del total de pozos, cuántos no tienen falla */
+  function dispN(tot, f) { if (!tot) return null; return Math.max(0, Math.min(100, (tot - (f || 0)) * 100 / tot)); }
+  function fP(v) { return v == null ? '–' : (v >= 99.95 ? '100' : v.toFixed(1).replace('.', ',')) + '%'; }
+  /* disponibilidad por tiempo para Vista Global, departamentos y bases:
+     pozo-tiempo sin falla (gateway / nodo) sobre pozo-tiempo total, desde el primer registro de esa pantalla */
+  var AGGK = 'vgCelular.agg.v1', AGG = {}, aggCarga = {}, MAXGAP_A = 90 * 60000;
+  try { AGG = JSON.parse(localStorage.getItem(AGGK) || '{}') || {}; } catch (e) { AGG = {}; }
+  function aggGuardar() { try { localStorage.setItem(AGGK, JSON.stringify(AGG)); } catch (e) {} }
+  function integrar(d, rows) {
+    rows.forEach(function (r) {
+      var t = new Date(r.ts).getTime(), D = r.datos || {}; if (!d.ini) d.ini = t;
+      gruposDe(D).forEach(function (k) {
+        var x = D[k]; if (!x || x.total == null) return;
+        var a = d.g[k] || (d.g[k] = { T: 0, G: 0, N: 0, t: null, tot: 0, fg: 0, fn: 0 });
+        if (a.t != null && t - a.t > 0 && t - a.t <= MAXGAP_A) { var dt = t - a.t; a.T += a.tot * dt; a.G += a.fg * dt; a.N += a.fn * dt; }
+        a.t = t; a.tot = x.total || 0; a.fg = x.fgw || 0; a.fn = x.fnodo || 0;
+      });
+      if (t > d.desde) d.desde = t;
+    });
+  }
+  function cargarAgg(pant, cb) {
+    var d = AGG[pant] || (AGG[pant] = { desde: 0, ini: 0, g: {} }), c = aggCarga[pant];
+    if (c && (c.on || Date.now() - c.t < 60000)) return; aggCarga[pant] = { on: true, t: Date.now() };
+    var q = qP(pant) + 'select=ts,datos&order=ts.asc' + (d.desde ? '&ts=gt.' + encodeURIComponent(new Date(d.desde).toISOString()) : ''), todo = [];
+    function pag(i) { return get('scada_vista_global', q, i + '-' + (i + 999)).then(function (a) { todo = todo.concat(a); if (a.length === 1000 && todo.length < 200000) return pag(i + 1000); return todo; }); }
+    pag(0).then(function (rows) { integrar(d, rows); aggCarga[pant].on = false; aggGuardar(); if (rows.length && cb) cb(); })
+      .catch(function () { aggCarga[pant].on = false; });
+  }
+  function calcAgg(d, keys, hasta) {
+    if (!d) return null; var T = 0, G = 0, N = 0;
+    Object.keys(d.g).forEach(function (k) {
+      if (keys && keys.indexOf(k) < 0) return; var a = d.g[k]; T += a.T; G += a.G; N += a.N;
+      if (hasta && a.t != null && hasta - a.t > 0 && hasta - a.t <= MAXGAP_A) { var dt = hasta - a.t; T += a.tot * dt; G += a.fg * dt; N += a.fn * dt; }
+    });
+    if (!T) return null;
+    return { gw: (T - G) * 100 / T, nodo: (T - N) * 100 / T, com: Math.max(0, T - G - N) * 100 / T, ini: d.ini };
+  }
+  function aggDe(pant, keys) { return calcAgg(AGG[pant], keys, Date.now()); }
+  function chipComD(d, x) {
+    var ahora = x && x.total != null ? ' <em>(ahora ' + f1((x.fgw || 0) + (x.fnodo || 0)) + ' de ' + f1(x.total) + ' sin com.)</em>' : '';
+    if (!d) return '<div class="dcom"><span>Disponibilidad de comunicación' + ahora + '</span><b style="color:#6b829a">calculando…</b></div>';
+    return '<div class="dcom"><span>Disponibilidad de comunicación' + ahora + '</span><b style="color:' + colDisp(d.com) + '">' + fP(d.com) + '</b><div class="dspb"><i style="width:' + Math.max(1, d.com) + '%;background:' + colDisp(d.com) + '"></i></div></div>';
+  }
+  function chipCom(x) { var d = dispN(x.total, (x.fgw || 0) + (x.fnodo || 0)); return d == null ? '' : '<div class="dcom"><span>Disponibilidad de comunicación</span><b style="color:' + colDisp(d) + '">' + fP(d) + '</b><div class="dspb"><i style="width:' + Math.max(1, d) + '%;background:' + colDisp(d) + '"></i></div></div>'; }
+  function tarjeta(nom, sub, color, x, dAgg) {
     var tot = x.total;
     return '<div class="d"><div class="cab" style="background:linear-gradient(100deg,' + color + ',' + color + 'cc)"><h3>' + esc(nom) + '</h3><small>' + (sub ? esc(sub) + ' · ' : '') + f1(tot) + ' pozos</small>' + OLAS + '</div>' +
       '<div class="cuerpo"><div class="top">' + dona(x) + '<div class="ley">' +
@@ -312,7 +363,7 @@ h2{font-size:15px;color:#0b3c6f;margin:16px 0 10px;display:flex;align-items:cent
       '<div class="li"><i style="background:' + COL.parados + '"></i>Parados<b>' + f1(x.parados) + '</b><em>' + pct(x.parados, tot) + '</em></div>' +
       '<div class="li"><i style="background:' + COL.fs + '"></i>Fuera de serv.<b>' + f1(x.fs) + '</b><em>' + pct(x.fs, tot) + '</em></div></div></div>' +
       '<div class="mini"><div class="m"><span>Caudal total</span><b>' + f1(x.caudal) + '<small>m³/h</small></b></div><div class="m"><span>Presión prom.</span><b>' + f1(x.presion, 1) + '<small>mca</small></b></div></div>' +
-      '<div class="fal"><span class="chip' + (x.fgw ? ' mal' : '') + '">Falla gateway: ' + f1(x.fgw) + '</span><span class="chip' + (x.fnodo ? ' mal' : '') + '">Falla nodo: ' + f1(x.fnodo) + '</span></div></div></div>';
+      '<div class="fal"><span class="chip' + (x.fgw ? ' mal' : '') + '">Falla gateway: ' + f1(x.fgw) + '</span><span class="chip' + (x.fnodo ? ' mal' : '') + '">Falla nodo: ' + f1(x.fnodo) + '</span></div>' + chipComD(dAgg, x) + '</div></div>';
   }
   function gruposDe(datos) { return Object.keys(datos || {}).filter(function (k) { return k !== '_n' && k !== 'global' && k !== 'pozos'; }); }
   function nombreGrupo(datos, k) { return INFO[k] ? INFO[k].nom : (datos && datos._n && datos._n[k]) || bonito(k); }
@@ -322,7 +373,9 @@ h2{font-size:15px;color:#0b3c6f;margin:16px 0 10px;display:flex;align-items:cent
     if (tipo === 'tabla') return pintarTabla(D);
     var grupos = tipo === 'vg' ? ['oeste', 'norte', 'sur'].filter(function (k) { return D[k]; }) : gruposDe(D), g = tipo === 'vg' ? D.global : null;
     if (!g || g.total == null) { g = { total: 0, marcha: 0, parados: 0, fs: 0, caudal: 0, fgw: 0, fnodo: 0 }; var ps = 0, np = 0; grupos.forEach(function (k) { var x = D[k] || {}; for (var c in g) g[c] += x[c] || 0; if (x.presion != null) { ps += x.presion; np++; } }); g.presion = np ? ps / np : null; }
-    var vgc = tipo === 'vg';
+    var vgc = tipo === 'vg', pA = actual;
+    cargarAgg(pA, function () { if (actual === pA && vista === 'vivo') pintarVivo(); });
+    var aT = aggDe(pA, null);
     function k2(m, html) { return vgc ? html.replace('<div class="k">', '<div class="k clic" data-m="' + m + '">') : html; }
     var h = avisoViejo() + '<div class="kpis">' +
       k2('pozos', kpi(ICO.pozo, '#e3f0fb', '#1565c0', 'Pozos', f1(g.total), '', vgc ? 'Ver historial ›' : '')) +
@@ -331,10 +384,17 @@ h2{font-size:15px;color:#0b3c6f;margin:16px 0 10px;display:flex;align-items:cent
       kpi(ICO.fs, '#eef1f4', '#5b6875', 'Fuera serv.', f1(g.fs)) +
       k2('caudal', kpi(ICO.caudal, '#e3f4fc', '#0f7fb5', 'Caudal', f1(g.caudal), 'm³/h', vgc ? 'Ver historial ›' : '')) +
       k2('presion', kpi(ICO.presion, '#e3f0fb', '#1565c0', 'Presión', f1(g.presion, 1), 'mca', vgc ? 'Ver historial ›' : '')) + '</div>' +
-      '<div class="alertas"><div class="al' + (g.fgw ? ' mal' : '') + '"><span class="ic">' + ICO.red + '</span><div><b>' + f1(g.fgw) + '</b><span>Falla gateway</span></div></div>' +
-      '<div class="al' + (g.fnodo ? ' mal' : '') + '"><span class="ic">' + ICO.red + '</span><div><b>' + f1(g.fnodo) + '</b><span>Falla nodo</span></div></div></div>' +
+      (function () {
+        var fc = (g.fgw || 0) + (g.fnodo || 0), dG = aT ? aT.gw : null, dN = aT ? aT.nodo : null, dC = aT ? aT.com : null;
+        function al(cl, tt, n, d, extra, mm) { return '<div class="al ' + cl + (n ? ' mal' : '') + (vgc ? ' clic" data-m="' + mm : '') + '"><span class="alt">' + tt + '</span><b style="color:' + (d == null ? '#6b829a' : colDisp(d)) + '">' + (d == null ? '<small>calculando…</small>' : fP(d)) + '</b><em>Ahora: ' + extra + (vgc ? ' · historial ›' : '') + '</em></div>'; }
+        return '<div class="alertas">' +
+          al('', 'Falla gateway', g.fgw, dG, f1(g.fgw) + ' de ' + f1(g.total) + ' pozos', 'dgw') +
+          al('', 'Falla nodo', g.fnodo, dN, f1(g.fnodo) + ' de ' + f1(g.total) + ' pozos', 'dnodo') +
+          al('tot', 'Disponibilidad de comunicación', fc, dC, f1(fc) + ' de ' + f1(g.total) + ' sin comunicación', 'dcom') + '</div>' +
+          (aT ? '<div class="hnota" style="margin:-4px 0 10px">Disponibilidad por tiempo: pozos sin falla sobre el total, desde el ' + hhmm(aT.ini, true) + '.</div>' : '');
+      })() +
       '<h2>' + (tipo === 'vg' ? 'Departamentos' : 'Detalle') + '</h2><div class="deps">' +
-      grupos.map(function (k, i) { return tipo === 'vg' ? tarjeta(INFO[k].nom, INFO[k].sub, INFO[k].c, D[k]).replace('<div class="d">', '<div class="d clic" data-dep="' + k + '">').replace('</small>', ' · ver bases ›</small>') : tarjeta(nombreGrupo(D, k), '', CARD[i % 4], D[k] || {}); }).join('') + '</div>';
+      grupos.map(function (k, i) { return tipo === 'vg' ? tarjeta(INFO[k].nom, INFO[k].sub, INFO[k].c, D[k], aggDe(pA, [k])).replace('<div class="d">', '<div class="d clic" data-dep="' + k + '">').replace('</small>', ' · ver bases ›</small>') : tarjeta(nombreGrupo(D, k), '', CARD[i % 4], D[k] || {}, aggDe(pA, [k])); }).join('') + '</div>';
     $('app').innerHTML = h;
     if (vgc) {
       Array.prototype.forEach.call(document.querySelectorAll('[data-m]'), function (x) { x.onclick = function () { abrirMetrica(x.getAttribute('data-m')); }; });
@@ -350,8 +410,14 @@ h2{font-size:15px;color:#0b3c6f;margin:16px 0 10px;display:flex;align-items:cent
     marcha: { t: 'Pozos en marcha', u: 'pozos', dec: 0, esc: true, col: '#2bb673', bueno: 1 },
     parados: { t: 'Pozos parados', u: 'pozos', dec: 0, esc: true, col: '#e8a317', bueno: -1 },
     caudal: { t: 'Caudal total', u: 'm³/h', dec: 0, col: '#0f7fb5' },
-    presion: { t: 'Presión promedio', u: 'mca', dec: 1, col: '#1565c0' }
+    presion: { t: 'Presión promedio', u: 'mca', dec: 1, col: '#1565c0' },
+    dcom: { t: 'Disponibilidad de comunicación', u: '%', dec: 1, col: '#1565c0', bueno: 1 },
+    dgw: { t: 'Disponibilidad · falla gateway', u: '%', dec: 1, col: '#1565c0', bueno: 1 },
+    dnodo: { t: 'Disponibilidad · falla nodo', u: '%', dec: 1, col: '#1565c0', bueno: 1 }
   };
+  /* valores calculados: disponibilidad (% de pozos sin falla) a partir del total y las fallas guardadas */
+  var DERIV = { dcom: function (x) { return dispN(x.total, (x.fgw || 0) + (x.fnodo || 0)); }, dgw: function (x) { return dispN(x.total, x.fgw); }, dnodo: function (x) { return dispN(x.total, x.fnodo); } };
+  function valDe(x, m) { if (!x) return null; if (DERIV[m]) return x.total == null ? null : DERIV[m](x); return x[m] == null ? null : x[m]; }
   var hoja = { m: null, horas: 6 };
   function abrirHoja(titulo, html) {
     var sh = $('hoja'); if (!sh) { sh = document.createElement('div'); sh.id = 'hoja'; document.body.appendChild(sh); }
@@ -361,6 +427,12 @@ h2{font-size:15px;color:#0b3c6f;margin:16px 0 10px;display:flex;align-items:cent
   }
   function cerrarHoja() { var sh = $('hoja'); if (sh) { sh.className = ''; sh.innerHTML = ''; } document.body.style.overflow = ''; }
   function valGlobal(datos, c) {
+    if (DERIV[c]) {
+      var G = (datos || {}).global, t = { total: 0, fgw: 0, fnodo: 0 }, hay = false;
+      if (G && G.total != null) return DERIV[c](G);
+      ['oeste', 'norte', 'sur'].forEach(function (k) { var x = (datos || {})[k]; if (x && x.total != null) { hay = true; t.total += x.total; t.fgw += x.fgw || 0; t.fnodo += x.fnodo || 0; } });
+      return hay ? DERIV[c](t) : null;
+    }
     var g = (datos || {}).global; if (g && g[c] != null) return g[c];
     var s = 0, n = 0; ['oeste', 'norte', 'sur'].forEach(function (k) { var x = (datos || {})[k]; if (x && x[c] != null) { s += x[c]; n++; } });
     return n ? (c === 'presion' ? s / n : s) : null;
@@ -394,15 +466,31 @@ h2{font-size:15px;color:#0b3c6f;margin:16px 0 10px;display:flex;align-items:cent
     } else {
       var M = MET[m], pts = ptsG(m);
       var series = [{ nom: m === 'presion' ? 'Promedio' : 'Total', col: '#0b3c6f', pts: pts }].concat(['oeste', 'norte', 'sur'].map(function (k) {
-        return { nom: INFO[k].nom, col: LDEP[k], pts: rows.map(function (r) { var x = (r.datos || {})[k]; return [new Date(r.ts).getTime(), x && x[m] != null ? x[m] : null]; }) };
+        return { nom: INFO[k].nom, col: LDEP[k], pts: rows.map(function (r) { return [new Date(r.ts).getTime(), valDe((r.datos || {})[k], m)]; }) };
       }));
       h += resumen(pts, M.dec, M.u) + grafico(series, M.t, M.u, desde, hasta, M.dec, M.esc);
       h += '<h2>Por departamento</h2><div class="rss">' + ['oeste', 'norte', 'sur'].map(function (k) {
-        var v = rows.map(function (r) { var x = (r.datos || {})[k]; return x ? x[m] : null; }).filter(function (x) { return x != null; });
+        var v = rows.map(function (r) { return valDe((r.datos || {})[k], m); }).filter(function (x) { return x != null; });
         var a = v[0], b = v[v.length - 1], d = a == null || b == null ? null : Math.round((b - a) * 10) / 10;
         var cl = !d || !M.bueno ? '' : (d * M.bueno > 0 ? 'bien' : 'mal');
         return '<div class="rs"><span><i style="background:' + LDEP[k] + '"></i>' + INFO[k].nom + '</span><b>' + f1(b, M.dec) + ' <small>' + M.u + '</small></b><em class="' + cl + '">' + (d == null ? '' : d === 0 ? 'sin cambio' : (d > 0 ? '▲ +' : '▼ ') + f1(d, M.dec) + ' en el período') + '</em></div>';
       }).join('') + '</div>';
+      if (DERIV[m]) {
+        var dP = { desde: 0, ini: 0, g: {} }; integrar(dP, rows); var cP = calcAgg(dP, null, null), kP = m === 'dgw' ? 'gw' : m === 'dnodo' ? 'nodo' : 'com';
+        if (cP) h = h.replace(nota, nota + '<div class="dsp g"><span>Disponibilidad en el período (por tiempo)</span><b style="color:' + colDisp(cP[kP]) + '">' + fP(cP[kP]) + '</b><div class="dspb"><i style="width:' + cP[kP] + '%;background:' + colDisp(cP[kP]) + '"></i></div><small>Pozos sin falla sobre el total, ponderado por el tiempo. Los gráficos muestran el valor de cada momento.</small></div>');
+        var cs = m === 'dgw' ? ['fgw'] : m === 'dnodo' ? ['fnodo'] : ['fgw', 'fnodo'], NM = { fgw: 'Falla gateway', fnodo: 'Falla nodo' };
+        var sF = rows.map(function (r) { var t = new Date(r.ts).getTime(), n = 0, hay = false; cs.forEach(function (c) { var v2 = valGlobal(r.datos, c); if (v2 != null) { n += v2; hay = true; } }); return [t, hay ? n : null]; });
+        h += '<h2>Pozos sin comunicación</h2>' + resumen(sF, 0, 'pozos') + grafico([{ nom: 'Total', col: '#d64545', pts: sF }], 'Pozos con ' + (cs.length > 1 ? 'falla gateway o nodo' : NM[cs[0]].toLowerCase()), 'pozos', desde, hasta, 0, true);
+        var evc = [];
+        for (var jj = 1; jj < rows.length; jj++) {
+          var pp = rows[jj - 1], qq = rows[jj], tqq = new Date(qq.ts).getTime();
+          ['oeste', 'norte', 'sur'].forEach(function (k) {
+            cs.forEach(function (c) { var a = ((pp.datos || {})[k] || {})[c], b = ((qq.datos || {})[k] || {})[c]; if (a != null && b != null && a !== b) evc.push({ t: tqq, k: k, cat: 'com', txt: NM[c] + ' ' + f1(a) + ' → ' + f1(b), mal: b > a }); });
+          });
+        }
+        evc.reverse();
+        h += '<h2>Cambios</h2><div class="evs">' + listaEventos(evc, hasta - desde > 864e5, function (e) { return '<span class="dp" style="border-color:' + LDEP[e.k] + ';color:' + LDEP[e.k] + '">' + INFO[e.k].nom + '</span>'; }, 'com') + '</div>';
+      }
       if (m === 'marcha' || m === 'parados') {
         var ev = [];
         for (var j = 1; j < rows.length; j++) {
@@ -465,13 +553,15 @@ h2{font-size:15px;color:#0b3c6f;margin:16px 0 10px;display:flex;align-items:cent
       var el = document.querySelector('.bs[data-b="' + b + '"]'); if (!el) return;
       if (!gen) { el.className = 'bs off'; el.querySelector('.bsu').textContent = 'Sin datos todavía'; el.querySelector('.bsd').innerHTML = '<span class="hnota">Abrí esta base en la PC del trabajo con Mi vista activo para que empiece a registrarse.</span>'; return; }
       el.onclick = function () { cerrarHoja(); irA(gen); };
+      cargarAgg(gen, function () { var bc = el.querySelector('.bcom'); if (bc) bc.innerHTML = chipComD(aggDe(gen, null), el._g); });
       ultimaDe(gen).then(function (r) {
-        var D = (r && r.datos) || {}, gs = gruposDe(D), g = { total: 0, marcha: 0, parados: 0, fs: 0, caudal: 0 }, ps = 0, np = 0;
+        var D = (r && r.datos) || {}, gs = gruposDe(D), g = { total: 0, marcha: 0, parados: 0, fs: 0, caudal: 0, fgw: 0, fnodo: 0 }, ps = 0, np = 0;
         gs.forEach(function (x) { var v = D[x] || {}; for (var c in g) g[c] += v[c] || 0; if (v.presion != null) { ps += v.presion; np++; } });
         var min = r ? Math.round((Date.now() - new Date(r.ts).getTime()) / 60000) : null;
+        el._g = g;
         el.querySelector('b').textContent = gen;
         el.querySelector('.bsu').textContent = r ? (min < 3 ? 'En vivo' : 'Dato de hace ' + hace(min)) : 'Sin datos';
-        el.querySelector('.bsd').innerHTML = r && gs.length ? '<div class="bsm"><span><i style="background:#2bb673"></i>En marcha <b>' + f1(g.marcha) + '</b></span><span><i style="background:#e8a317"></i>Parados <b>' + f1(g.parados) + '</b></span><span>Caudal <b>' + f1(g.caudal) + '</b> m³/h</span><span>Presión <b>' + (np ? f1(ps / np, 1) : '–') + '</b> mca</span></div><div class="bsv">Ver base ›</div>' : '<div class="bsv">Ver base ›</div>';
+        el.querySelector('.bsd').innerHTML = r && gs.length ? '<div class="bsm"><span><i style="background:#2bb673"></i>En marcha <b>' + f1(g.marcha) + '</b></span><span><i style="background:#e8a317"></i>Parados <b>' + f1(g.parados) + '</b></span><span>Caudal <b>' + f1(g.caudal) + '</b> m³/h</span><span>Presión <b>' + (np ? f1(ps / np, 1) : '–') + '</b> mca</span></div><div class="bcom">' + chipComD(aggDe(gen, null), g) + '</div><div class="bsv">Ver base ›</div>' : '<div class="bsv">Ver base ›</div>';
       }).catch(function () { el.querySelector('.bsu').textContent = ''; });
     });
   }
@@ -538,7 +628,7 @@ h2{font-size:15px;color:#0b3c6f;margin:16px 0 10px;display:flex;align-items:cent
         Object.keys(P).forEach(function (pz) {
           var x = P[pz] || [], a = d.acc[pz] || (d.acc[pz] = { ok: 0, tot: 0, t: null, al: false, ini: t });
           if (a.t != null && t - a.t <= MAXGAP) { a.tot += t - a.t; if (!a.al) a.ok += t - a.t; }
-          a.t = t; a.al = (x[4] || 0) > 0;
+          a.t = t; a.al = (x[4] || 0) > 0 || (x[0] === 3 && /comunic/i.test(x[7] || ''));
         });
         if (t > d.desde) d.desde = t;
       });
@@ -554,10 +644,10 @@ h2{font-size:15px;color:#0b3c6f;margin:16px 0 10px;display:flex;align-items:cent
   }
   function colDisp(p) { return p >= 95 ? '#1f8a55' : p >= 80 ? '#c27c00' : '#c0392b'; }
   function barraDisp(d, grande) {
-    if (!d) return '<div class="dsp"><span>Disponibilidad de conexión</span><b style="color:#6b829a">calculando…</b></div>';
+    if (!d) return '<div class="dsp"><span>Disponibilidad de comunicación</span><b style="color:#6b829a">calculando…</b></div>';
     var c = colDisp(d.pct), v = d.pct >= 99.95 ? '100' : d.pct.toFixed(1).replace('.', ',');
-    return '<div class="dsp' + (grande ? ' g' : '') + '"><span>Disponibilidad de conexión</span><b style="color:' + c + '">' + v + '%</b><div class="dspb"><i style="width:' + Math.max(1, d.pct) + '%;background:' + c + '"></i></div>' +
-      (grande ? '<small>Tiempo sin alarmas desde el ' + hhmm(d.ini, true) + ' (' + (d.horas < 48 ? Math.round(d.horas) + ' h' : Math.round(d.horas / 24) + ' días') + ' registrados).</small>' : '') + '</div>';
+    return '<div class="dsp' + (grande ? ' g' : '') + '"><span>Disponibilidad de comunicación</span><b style="color:' + c + '">' + v + '%</b><div class="dspb"><i style="width:' + Math.max(1, d.pct) + '%;background:' + c + '"></i></div>' +
+      (grande ? '<small>Tiempo sin alarmas y con comunicación desde el ' + hhmm(d.ini, true) + ' (' + (d.horas < 48 ? Math.round(d.horas) + ' h' : Math.round(d.horas / 24) + ' días') + ' registrados).</small>' : '') + '</div>';
   }
 
   /* ---------- pantallas de pozos (tabla) ---------- */
@@ -578,9 +668,9 @@ h2{font-size:15px;color:#0b3c6f;margin:16px 0 10px;display:flex;align-items:cent
       var ec = EST_COL[f.e], cr = cambioReciente(actual, f.pozo);
       return '<div class="pz clic' + (f.al ? ' conal' : '') + (cr ? ' cambio ' + (cr.cat === 'com' ? 'acom' : f.e === 1 ? 'aok' : 'amal') : '') + '" data-pz="' + esc(f.pozo) + '" style="border-top-color:' + ec + '">' +
         (cr ? '<div class="pzc">🔔 Cambió ' + hhmm(cr.t) + ': ' + flecha(cr.de, cr.a, cr.rde, cr.ra) + '</div>' : '') +
-        '<div class="pzh"><b>' + esc(f.pozo) + '</b><span class="est" style="background:' + ec + '22;color:' + (f.e === 2 ? '#8a5a00' : ec) + '">' + esc(txE(f.e, f.raw)) + '</span>' + (f.al ? '<span class="alb tit">⚠ ' + f.al + (f.al === 1 ? ' alarma' : ' alarmas') + '</span>' : '') + '</div>' +
+        '<div class="pzh"><b>' + esc(f.pozo) + '</b><span class="est" style="background:' + ec + '22;color:' + (f.e === 2 ? '#8a5a00' : ec) + '">' + esc(txE(f.e, f.raw)) + '</span>' + (f.al ? '<span class="alb tit">⚠ ' + f.al + (f.al === 1 ? ' alarma' : ' alarmas') + '</span>' : '') + '</div>' + barraDisp(dispDe(actual, f.pozo)) +
         '<div class="tms">' + met('Presión', f.presion, 'mca', 2) + met('Caudal', f.caudal, 'm³/h') + met('Cloro', f.cloro, 'l') + '</div>' +
-        '<div class="tms dos">' + met('Tensión prom.', f.tension, 'V') + met('Corriente prom.', f.corriente, 'A', 1) + '</div>' + barraDisp(dispDe(actual, f.pozo)) + '<div class="pzv">Ver historial ›</div></div>';
+        '<div class="tms dos">' + met('Tensión prom.', f.tension, 'V') + met('Corriente prom.', f.corriente, 'A', 1) + '</div><div class="pzv">Ver historial ›</div></div>';
     }).join('');
     $('app').innerHTML = avisoViejo() + '<div class="kpis">' +
       kpi(ICO.pozo, '#e3f0fb', '#1565c0', 'Pozos', f1(F.length)) +
@@ -651,7 +741,8 @@ h2{font-size:15px;color:#0b3c6f;margin:16px 0 10px;display:flex;align-items:cent
     function serie(c) { return deps.map(function (k) { return { nom: nom[k], col: col[k], pts: filas.map(function (r) { return [r[0], r[ix(k, c)]]; }) }; }); }
     $('hCuerpo').innerHTML = nota + '<h2>Qué cambió</h2><div class="cmps">' + cmps + '</div><h2>Evolución</h2>' + leg + '<div class="grs">' +
       grafico(serie('marcha'), 'Pozos en marcha', 'pozos', desde, hasta, 0, true) + grafico(serie('parados'), 'Pozos parados', 'pozos', desde, hasta, 0, true) +
-      grafico(serie('caudal'), 'Caudal total', 'm³/h', desde, hasta, 0) + grafico(serie('fnodo'), 'Fallas de nodo', 'cantidad', desde, hasta, 0, true) + '</div>' +
+      grafico(serie('caudal'), 'Caudal total', 'm³/h', desde, hasta, 0) + grafico(serie('fnodo'), 'Fallas de nodo', 'cantidad', desde, hasta, 0, true) +
+      grafico(deps.map(function (k) { return { nom: nom[k], col: col[k], pts: filas.map(function (r) { var t = r[ix(k, 'total')]; return [r[0], t == null ? null : dispN(t, (r[ix(k, 'fgw')] || 0) + (r[ix(k, 'fnodo')] || 0))]; }) }; }), 'Disponibilidad de comunicación', '%', desde, hasta, 1) + '</div>' +
       '<h2>Cambios registrados</h2>' + lista;
     atarTips();
   }
@@ -750,6 +841,7 @@ h2{font-size:15px;color:#0b3c6f;margin:16px 0 10px;display:flex;align-items:cent
     max = max <= 0 ? 1 : max * 1.12;
     var paso = Math.pow(10, Math.floor(Math.log(max / 4) / Math.LN10)), nice = [1, 2, 2.5, 5, 10].filter(function (m) { return paso * m >= max / 4; })[0] * paso;
     if (escalon) nice = Math.max(1, Math.ceil(nice)); max = Math.ceil(max / nice) * nice;
+    if (unidad === '%') { max = 100; nice = 25; }
     function X(t) { return L + (t - desde) / (hasta - desde) * pw; } function Y(v) { return T + ph - v / max * ph; }
     var s = '', largo = hasta - desde > 864e5;
     for (var g = 0; g <= max + 1e-9; g += nice) s += '<line x1="' + L + '" x2="' + (L + pw) + '" y1="' + Y(g) + '" y2="' + Y(g) + '" stroke="#e3edf6"/><text x="' + (L - 5) + '" y="' + (Y(g) + 4) + '" text-anchor="end" class="ax">' + f1(g, nice < 1 ? 1 : 0) + '</text>';
