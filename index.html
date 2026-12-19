@@ -130,6 +130,16 @@ h2{font-size:15px;color:#0b3c6f;margin:16px 0 10px;display:flex;align-items:cent
 .pzh+.dsp{margin:6px 0 10px;padding:6px 8px;background:#f4f8fc;border-radius:8px}
 .dcom span em{font-style:normal;font-size:11px;color:#6b829a}.al b small{font-size:12px;font-weight:600}
 .alertas .al,.alertas .al.mal,.alertas .al.tot{background:#fff}
+.nav .prodb{background:#2bb673;border-color:#2bb673;color:#fff}.nav .prodb.act{background:#fff;color:#1f8a55}
+.prc{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px}.prc select,.prc input{flex:1;min-width:130px;padding:9px 10px;border:1px solid #c9d8e8;border-radius:10px;font:inherit;background:#fff}
+.seg2{display:flex;background:#e8eef5;border-radius:18px;padding:3px}.seg2 button{border:0;background:transparent;border-radius:15px;padding:7px 12px;font-weight:600;color:#1565c0}.seg2 button.on{background:#1565c0;color:#fff}
+.csvb{border:1px solid #1565c0;background:#fff;color:#1565c0;border-radius:10px;padding:8px 12px;font-weight:600}
+.prt{overflow-x:auto;background:#fff;border-radius:14px;box-shadow:0 2px 8px rgba(11,60,111,.08);margin:10px 0}.prt table{border-collapse:collapse;width:100%;min-width:640px;font-size:13px}
+.prt th{position:sticky;top:0;background:#0b3c6f;color:#fff;font-weight:600;padding:8px;text-align:right;white-space:nowrap;font-size:12px}.prt th:first-child,.prt th:nth-child(5){text-align:left}
+.prt td{padding:7px 8px;border-bottom:1px solid #eef2f6;white-space:nowrap}.prt td.n{text-align:right;font-variant-numeric:tabular-nums}.prt td:first-child{position:sticky;left:0;background:#fff}.prt td small{display:block;color:#6b829a;font-size:10.5px}
+.prt tr[data-pp]{cursor:pointer}.prt tr[data-pp]:hover td{background:#f4f8fc}.prt tr.bh td{background:#e8f1fb;color:#0b3c6f;font-weight:700;padding:6px 8px}.prt tr.sub td{background:#f6f9fc;font-weight:700;color:#0b3c6f;text-align:right}.prt tr.sub td:first-child{text-align:left}
+.prt tr.tot td{background:#0b3c6f;color:#fff;font-weight:700;text-align:right}.prt tr.tot td:first-child{text-align:left;background:#0b3c6f}.sc{color:#8e44ad;font-weight:600}
+.pbar{display:inline-block;width:46px;height:6px;border-radius:3px;background:#eef1f4;margin-right:6px;vertical-align:middle;overflow:hidden}.pbar i{display:block;height:100%;background:#2bb673}
 </style>
 </head>
 <body>
@@ -223,20 +233,22 @@ h2{font-size:15px;color:#0b3c6f;margin:16px 0 10px;display:flex;align-items:cent
   function infoPantalla(p) { for (var i = 0; i < pantallas.length; i++) if (pantallas[i].pantalla === p) return pantallas[i]; return null; }
 
   function irA(p) {
-    if (!p || p === actual) return; var bAnt = actual === VG ? null : codigoDe(actual); actual = p;
-    var bNue = actual === VG ? null : codigoDe(actual); if (bNue !== bAnt) { if ($('notif')) $('notif').innerHTML = ''; AV.mostrado = null; if (bNue && AV.listo) mostrarAviso(bNue, false); } S.ultimaPantalla = p; guardar(); ultimo = null; hR.dep = 'todos'; hT.pozo = 'todos'; tBusca = ''; tFiltro = 'todos';
+    if (!p || p === actual) return; var bAnt = actual === VG || actual === PROD ? null : codigoDe(actual); actual = p;
+    var bNue = actual === VG || actual === PROD ? null : codigoDe(actual); if (bNue !== bAnt) { if ($('notif')) $('notif').innerHTML = ''; AV.mostrado = null; if (bNue && AV.listo) mostrarAviso(bNue, false); } S.ultimaPantalla = p; guardar(); ultimo = null; hR.dep = 'todos'; hT.pozo = 'todos'; tBusca = ''; tFiltro = 'todos';
     pintarNav(); $('titulo').textContent = actual; window.scrollTo(0, 0);
+    $('tabs').style.display = actual === PROD ? 'none' : 'flex';
+    if (actual === PROD) { pintarProd(); return; }
     if (vista === 'vivo') { $('app').innerHTML = '<div class="vacio">Cargando…</div>'; actualizar(); } else { pintarHist(); actualizar(true); }
   }
   function pintarNav() {
     var porBase = {}; pantallas.forEach(function (x) { if (x.pantalla !== VG) { var c = codigoDe(x.pantalla); (porBase[c] = porBase[c] || []).push(x.pantalla); } });
-    var codAct = actual === VG ? null : codigoDe(actual);
+    var codAct = actual === VG || actual === PROD ? null : codigoDe(actual);
     var h = '<div class="nav"><button data-p="' + esc(VG) + '"' + (actual === VG ? ' class="act"' : '') + '>Vista Global</button>' +
       BASES.map(function (b) {
         var lista = porBase[b] || [], gen = lista.filter(function (t) { return t === baseDe(t); })[0] || lista.sort(function (a, b2) { return a.length - b2.length; })[0];
         var nv = AV.listo ? sinVer(b, 'estado').length : 0;
         return '<button ' + (lista.length ? 'data-p="' + esc(gen) + '"' : 'disabled title="Sin datos todavía"') + (codAct === b ? ' class="act"' : '') + '>' + b + (nv ? '<span class="bdg">' + (nv > 99 ? '99+' : nv) + '</span>' : '') + '</button>';
-      }).join('') + '</div>';
+      }).join('') + '<button data-p="' + esc(PROD) + '" class="prodb' + (actual === PROD ? ' act' : '') + '">Producción</button></div>';
     if (codAct && porBase[codAct]) {
       var subs = porBase[codAct].slice().sort(function (a, b) { return a.split(' - ').length - b.split(' - ').length || a.localeCompare(b); });
       if (subs.length > 1) h += '<div class="nav sub">' + subs.map(function (t) {
@@ -276,7 +288,7 @@ h2{font-size:15px;color:#0b3c6f;margin:16px 0 10px;display:flex;align-items:cent
   }
   function iniciar() {
     $('tabs').style.display = 'flex'; $('estado').style.display = 'flex'; $('salir').style.display = 'block';
-    actual = S.ultimaPantalla || VG; $('titulo').textContent = actual;
+    actual = S.ultimaPantalla || VG; if (actual === PROD) actual = VG; $('titulo').textContent = actual;
     listarPantallas().then(function (l) { pantallas = l || []; if (actual !== VG && !infoPantalla(actual)) { actual = VG; $('titulo').textContent = actual; } pintarNav(); }).catch(function () { pintarNav(); });
     actualizar(); cargarAvisos();
     if (!$('notif')) { var nd = document.createElement('div'); nd.id = 'notif'; $('app').parentNode.insertBefore(nd, $('app')); }
@@ -284,6 +296,7 @@ h2{font-size:15px;color:#0b3c6f;margin:16px 0 10px;display:flex;align-items:cent
   }
   function actualizar(soloEstado) {
     var p = actual;
+    if (p === PROD) { cargarProd(true); return; }
     ultimaDe(p).then(function (r) { if (p !== actual) return; ultimo = r; errUlt = null; if (!soloEstado && vista === 'vivo') pintarVivo(); pintarEstado(); })
       .catch(function (e) { if (String(e.message) === 'sesion') return pantallaLogin('La sesión venció. Ingresá de nuevo.'); errUlt = traducir(e); pintarEstado(); if (vista === 'vivo' && !ultimo) $('app').innerHTML = '<div class="vacio">' + esc(errUlt) + '</div>'; });
   }
@@ -650,6 +663,117 @@ h2{font-size:15px;color:#0b3c6f;margin:16px 0 10px;display:flex;align-items:cent
     var c = colDisp(d.pct), v = d.pct >= 99.95 ? '100' : d.pct.toFixed(1).replace('.', ',');
     return '<div class="dsp' + (grande ? ' g' : '') + '"><span>Disponibilidad de comunicación</span><b style="color:' + c + '">' + v + '%</b><div class="dspb"><i style="width:' + Math.max(1, d.pct) + '%;background:' + c + '"></i></div>' +
       (grande ? '<small>Tiempo sin alarmas y con comunicación desde el ' + hhmm(d.ini, true) + ' (' + (d.horas < 48 ? Math.round(d.horas) + ' h' : Math.round(d.horas / 24) + ' días') + ' registrados).</small>' : '') + '</div>';
+  }
+
+  /* ---------- producción mensual: horas de marcha y volumen de cada pozo ---------- */
+  var PROD = 'Producción', PRK = 'vgCelular.prod.v2', PR = { cache: {}, cargando: false, prog: '', mesSel: 0, filtro: 'todos', busca: '', t: 0 };
+  try { PR.cache = JSON.parse(localStorage.getItem(PRK) || '{}') || {}; } catch (e) { PR.cache = {}; }
+  function mesClave(off) { var d = new Date(); d.setDate(1); d.setHours(0, 0, 0, 0); d.setMonth(d.getMonth() - off); return d; }
+  function prodGuardar() { try { var c = {}, k0 = ymd(mesClave(0)), k1 = ymd(mesClave(1)); [k0, k1].forEach(function (k) { if (PR.cache[k]) c[k] = PR.cache[k]; }); PR.cache = c; localStorage.setItem(PRK, JSON.stringify(c)); } catch (e) {} }
+  function ymd(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2); }
+  function comOk(x) { var e = x[0]; if (e == null || e === 0) return false; if (e === 3 && /comunic/i.test(x[7] || '')) return false; return true; }
+  /* integra un tramo: el pozo queda con el último estado bueno conocido (si no comunica, sigue como estaba) */
+  function tramoP(a, dt, est) {
+    if (dt <= 0 || !a.cur) return;
+    if (a.cur.e === 1) { a.h += dt; if (est) a.he += dt; if (a.cur.q != null) { a.vol += a.cur.q * dt / 36e5; a.hq += dt; } }
+    if (est) a.est += dt;
+  }
+  function integrarProd(M, rows) {
+    rows.forEach(function (r) {
+      var t = new Date(r.ts).getTime(), P = r.pozos || (r.datos || {}).pozos; if (!P || t < M.ini || t >= M.fin) return;
+      Object.keys(P).forEach(function (pz) {
+        var x = P[pz] || [], k = r.pantalla + '|' + pz;
+        var a = M.pz[k] || (M.pz[k] = { pant: r.pantalla, pozo: pz, h: 0, he: 0, vol: 0, hq: 0, est: 0, t: null, cur: null, ok: true, conQ: false, ult: null });
+        if (a.t != null) { var dt = t - a.t; tramoP(a, Math.min(dt, MAXGAP), !a.ok); if (dt > MAXGAP) tramoP(a, dt - MAXGAP, true); }
+        var ok = comOk(x);
+        if (ok) { a.cur = { e: x[0], q: x[2] != null && x[0] === 1 ? x[2] : (x[0] === 1 ? null : 0) }; if (x[2] != null && x[2] > 0) a.conQ = true; }
+        a.ok = ok; a.t = t; a.ult = { e: x[0], raw: x[7] || null, q: x[2] };
+      });
+      if (t > M.desde) M.desde = t;
+    });
+  }
+  function totalesProd(M) {
+    var hasta = Math.min(Date.now(), M.fin), out = [];
+    Object.keys(M.pz).forEach(function (k) {
+      var a = M.pz[k], c = { pant: a.pant, pozo: a.pozo, h: a.h, he: a.he, vol: a.vol, hq: a.hq, est: a.est, conQ: a.conQ, ult: a.ult, ok: a.ok, cur: a.cur };
+      if (a.t != null && hasta > a.t) { var dt = hasta - a.t, tmp = { h: c.h, he: c.he, vol: c.vol, hq: c.hq, est: c.est, cur: a.cur }; tramoP(tmp, Math.min(dt, MAXGAP), !a.ok); if (dt > MAXGAP) tramoP(tmp, dt - MAXGAP, true); c.h = tmp.h; c.he = tmp.he; c.vol = tmp.vol; c.hq = tmp.hq; c.est = tmp.est; }
+      out.push(c);
+    });
+    return out;
+  }
+  function cargarProd(silencioso) {
+    var off = PR.mesSel, ini = mesClave(off), fin = mesClave(off - 1), k = ymd(ini);
+    var M = PR.cache[k] || (PR.cache[k] = { ini: ini.getTime(), fin: fin.getTime(), desde: 0, pz: {} });
+    if (PR.cargando || (silencioso && Date.now() - PR.t < 60000)) return; PR.cargando = true; PR.t = Date.now();
+    if (M.desde >= M.fin) { PR.cargando = false; pintarProd(); return; }
+    var desde = M.desde ? new Date(M.desde).toISOString() : ini.toISOString(), op = M.desde ? 'gt.' : 'gte.', todo = 0;
+    var q = 'select=pantalla,ts,pozos:datos->pozos&pantalla=like.' + encodeURIComponent('* - * - *') + '&ts=' + op + encodeURIComponent(desde) + '&ts=lt.' + encodeURIComponent(fin.toISOString()) + '&order=ts.asc';
+    function pag(i) {
+      return get('scada_vista_global', q, i + '-' + (i + 999)).then(function (a) {
+        integrarProd(M, a); todo += a.length; PR.prog = 'Leyendo historial del mes… ' + todo.toLocaleString('es-AR') + ' registros';
+        if (actual === PROD && !silencioso) { var el = $('prProg'); if (el) el.textContent = PR.prog; }
+        if (a.length === 1000) return pag(i + 1000);
+      });
+    }
+    pag(0).then(function () { PR.cargando = false; PR.prog = ''; prodGuardar(); if (actual === PROD) pintarProd(); })
+      .catch(function (e) { PR.cargando = false; PR.prog = 'No se pudo leer: ' + traducir(e); if (actual === PROD) pintarProd(); });
+  }
+  function fH(ms) { var h = ms / 36e5; return h >= 100 ? f1(h, 0) : f1(h, 1); }
+  function depDe(b) { for (var d in DEP_BASES) if (DEP_BASES[d].indexOf(b) >= 0) return d; return ''; }
+  function pintarProd() {
+    if (actual !== PROD) return;
+    var off = PR.mesSel, ini = mesClave(off), k = ymd(ini), M = PR.cache[k];
+    if (!M || (!M.desde && PR.cargando) || (!M.desde && !PR.prog)) { if (!PR.cargando) cargarProd(false); }
+    var filas = M ? totalesProd(M) : [], hasta = Math.min(Date.now(), mesClave(off - 1).getTime()), transc = hasta - ini.getTime();
+    var fl = PR.filtro, bq = PR.busca.trim().toUpperCase();
+    filas = filas.filter(function (f) {
+      var b = codigoDe(f.pant);
+      if (fl !== 'todos' && fl !== b && fl !== depDe(b)) return false;
+      return !bq || f.pozo.toUpperCase().indexOf(bq) >= 0;
+    });
+    filas.sort(function (a, b) { var ba = BASES.indexOf(codigoDe(a.pant)), bb = BASES.indexOf(codigoDe(b.pant)); return ba - bb || a.pozo.localeCompare(b.pozo, 'es', { numeric: true }); });
+    var TH = 0, TV = 0, nM = 0, nQ = 0;
+    filas.forEach(function (f) { TH += f.h; TV += f.vol; if (f.cur && f.cur.e === 1) nM++; if (f.conQ) nQ++; });
+    var nomMes = ini.toLocaleDateString('es-AR', { month: 'long', year: 'numeric' });
+    var opts = '<option value="todos">Todos los pozos</option>' + ['oeste', 'norte', 'sur'].map(function (d) { return '<option value="' + d + '">Departamento ' + INFO[d].nom + '</option>'; }).join('') + BASES.map(function (b) { return '<option value="' + b + '">' + b + '</option>'; }).join('');
+    var h = '<div class="prc"><div class="seg2"><button data-mes="0"' + (off === 0 ? ' class="on"' : '') + '>Este mes</button><button data-mes="1"' + (off === 1 ? ' class="on"' : '') + '>Mes anterior</button></div>' +
+      '<select id="prF">' + opts + '</select><input id="prB" type="search" placeholder="Buscar pozo" value="' + esc(PR.busca) + '"><button id="prCsv" class="csvb">Descargar CSV</button></div>' +
+      '<div class="hnota" id="prProg">' + esc(PR.prog || ('Producción de ' + nomMes + (off === 0 ? ' hasta ahora' : '') + '. Horas en marcha y volumen = caudal × tiempo en marcha. Si un pozo no comunica, se cuenta con el último estado que tenía.')) + '</div>' +
+      '<div class="kpis">' + kpi(ICO.caudal, '#e3f2fd', '#1565c0', 'Volumen del mes', f1(TV, 0), 'm³', nQ + ' pozos con caudal') +
+      kpi(ICO.marcha, '#e4f6ec', '#1f8a55', 'Horas de marcha', fH(TH), 'h', filas.length + ' pozos') +
+      kpi(ICO.pozo, '#e8eef5', '#0b3c6f', 'En marcha ahora', f1(nM), '', 'de ' + filas.length) + '</div>';
+    if (!filas.length) h += '<div class="vacio">' + (PR.cargando ? 'Calculando…' : 'Sin datos de pozos para este mes.') + '</div>';
+    else {
+      h += '<div class="prt"><table><thead><tr><th>Pozo</th><th>Volumen m³</th><th>Horas marcha</th><th>% del mes</th><th>Estado</th><th>Caudal prom. m³/h</th><th>Estimado</th></tr></thead><tbody>';
+      var bAnt = null, sub = null;
+      function cierre() { if (sub) h += '<tr class="sub"><td>Total ' + sub.b + '</td><td>' + f1(sub.v, 0) + '</td><td>' + fH(sub.h) + '</td><td></td><td></td><td></td><td></td></tr>'; }
+      filas.forEach(function (f) {
+        var b = codigoDe(f.pant);
+        if (b !== bAnt) { cierre(); bAnt = b; sub = { b: b, h: 0, v: 0 }; h += '<tr class="bh"><td colspan="7">' + b + '</td></tr>'; }
+        sub.h += f.h; sub.v += f.vol;
+        var e = f.cur ? f.cur.e : (f.ult ? f.ult.e : 0), pct = transc > 0 ? f.h * 100 / transc : 0;
+        var estTx = '<span class="epl e' + e + '">' + esc(txE(e)) + '</span>' + (!f.ok ? ' <small class="sc">sin com.</small>' : '');
+        h += '<tr data-pp="' + esc(f.pant) + '|' + esc(f.pozo) + '"><td><b>' + esc(f.pozo) + '</b><small>' + esc(f.pant.split(' - ').slice(2).join(' - ')) + '</small></td><td class="n"><b>' + (f.conQ ? f1(f.vol, 0) : '–') + '</b></td><td class="n">' + fH(f.h) + '</td>' +
+          '<td class="n"><div class="pbar"><i style="width:' + Math.min(100, pct) + '%"></i></div>' + f1(pct, 0) + '%</td>' +
+          '<td>' + estTx + '</td><td class="n">' + (f.conQ && f.hq > 0 ? f1(f.vol * 36e5 / f.hq, 1) : '–') + '</td>' +
+          '<td class="n">' + (f.he > 60000 ? fH(f.he) + ' h' : '–') + '</td></tr>';
+      });
+      cierre();
+      h += '<tr class="tot"><td>Total</td><td class="n">' + f1(TV, 0) + '</td><td class="n">' + fH(TH) + '</td><td></td><td></td><td></td><td></td></tr></tbody></table></div>' +
+        '<div class="hnota">"Estimado": horas de marcha contadas con el último estado conocido mientras el pozo no comunicaba o la PC no registraba. "–" en volumen: el pozo no tiene caudal.</div>';
+    }
+    $('app').innerHTML = h;
+    $('prF').value = PR.filtro;
+    $('prF').onchange = function () { PR.filtro = this.value; pintarProd(); };
+    $('prB').oninput = function () { PR.busca = this.value; clearTimeout(PR.tb); PR.tb = setTimeout(function () { pintarProd(); var el = $('prB'); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } }, 300); };
+    Array.prototype.forEach.call(document.querySelectorAll('[data-mes]'), function (b) { b.onclick = function () { PR.mesSel = +b.getAttribute('data-mes'); PR.t = 0; pintarProd(); cargarProd(false); }; });
+    Array.prototype.forEach.call(document.querySelectorAll('.prt tr[data-pp]'), function (tr) { tr.onclick = function () { var pp = tr.getAttribute('data-pp').split('|'); irA(pp[0]); setTimeout(function () { abrirPozo(pp[1]); }, 400); }; });
+    $('prCsv').onclick = function () {
+      var L = [['Base', 'Pantalla', 'Pozo', 'Estado', 'Horas marcha', '% del mes', 'Volumen m3', 'Caudal prom m3/h', 'Horas estimadas']];
+      filas.forEach(function (f) { var e = f.cur ? f.cur.e : 0; L.push([codigoDe(f.pant), f.pant, f.pozo, txE(e) + (f.ok ? '' : ' (sin com.)'), (f.h / 36e5).toFixed(2).replace('.', ','), (transc > 0 ? f.h * 100 / transc : 0).toFixed(1).replace('.', ','), f.conQ ? f.vol.toFixed(0) : '', f.conQ && f.hq > 0 ? (f.vol * 36e5 / f.hq).toFixed(1).replace('.', ',') : '', (f.he / 36e5).toFixed(2).replace('.', ',')]); });
+      var csv = '\ufeff' + L.map(function (r) { return r.map(function (c) { c = String(c); return /[;"\n]/.test(c) ? '"' + c.replace(/"/g, '""') + '"' : c; }).join(';'); }).join('\n');
+      var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = 'Produccion pozos ' + k + '.csv'; document.body.appendChild(a); a.click(); a.remove();
+    };
   }
 
   /* ---------- pantallas de pozos (tabla) ---------- */
