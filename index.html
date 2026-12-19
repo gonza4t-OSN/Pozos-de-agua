@@ -525,7 +525,7 @@ h2{font-size:15px;color:#0b3c6f;margin:16px 0 10px;display:flex;align-items:cent
       cargarDisp(pant, function () { var el = document.getElementById('dspHoja'); if (el && hojaPz.pz === pz) el.innerHTML = barraDisp(dispDe(pant, pz), true); });
       var h = nota + '<div id="dspHoja">' + barraDisp(dispDe(pant, pz), true) + '</div><div class="rss"><div class="rs"><span>Estado actual</span><b style="color:' + EST_COL[e] + '">' + esc(txE(e, v(ult, 7))) + '</b><em>' + hhmm(new Date(ult.ts).getTime(), true) + '</em></div><div class="rs"><span>Alarmas</span><b style="color:' + (al ? '#c0392b' : '#0b3c6f') + '">' + f1(al) + '</b></div></div>';
       var tMarcha = 0, tTot = 0;
-      for (var j = 0; j < rows.length; j++) { var t0 = new Date(rows[j].ts).getTime(), t1 = j + 1 < rows.length ? new Date(rows[j + 1].ts).getTime() : Math.min(hasta, Date.now()); if (t1 - t0 > 6 * 60000) t1 = t0 + 2 * 60000; tTot += t1 - t0; if (v(rows[j], 0) === 1) tMarcha += t1 - t0; }
+      for (var j = 0; j < rows.length; j++) { var t0 = new Date(rows[j].ts).getTime(), t1 = j + 1 < rows.length ? new Date(rows[j + 1].ts).getTime() : Math.min(hasta, Date.now()); if (t1 - t0 > GAPH) t1 = t0 + 2 * 60000; tTot += t1 - t0; if (v(rows[j], 0) === 1) tMarcha += t1 - t0; }
       if (tTot) h += '<div class="hnota">En marcha el <b>' + Math.round(tMarcha * 100 / tTot) + '%</b> del tiempo registrado en el período.</div>';
       h += '<div class="grs">' + franjas(rows, [pz], desde, hasta);
       [[1, 'Presión', 'mca', 2, '#1565c0'], [2, 'Caudal', 'm³/h', 0, '#0f7fb5'], [6, 'Corriente promedio', 'A', 1, '#6a4ce2'], [5, 'Tensión promedio', 'V', 0, '#f47230'], [3, 'Volumen de cloro', 'l', 0, '#00b894']].forEach(function (c) {
@@ -536,7 +536,7 @@ h2{font-size:15px;color:#0b3c6f;margin:16px 0 10px;display:flex;align-items:cent
       var ev = [], base = prev ? [prev].concat(rows) : rows;
       for (var k = 1; k < base.length; k++) {
         var a = v(base[k - 1], 0), b = v(base[k], 0), aa = v(base[k - 1], 4), bb = v(base[k], 4), tq = new Date(base[k].ts).getTime();
-        if (tq - new Date(base[k - 1].ts).getTime() > 6 * 60000 && hojaPz.horas <= 24) ev.push({ t: tq, gap: 'Sin registro entre ' + hhmm(new Date(base[k - 1].ts).getTime(), true) + ' y ' + hhmm(tq, true) });
+        if (tq - new Date(base[k - 1].ts).getTime() > GAPH) ev.push({ t: tq, gap: 'Sin registro entre ' + hhmm(new Date(base[k - 1].ts).getTime(), true) + ' y ' + hhmm(tq, true) });
         if (a != null && b != null && a !== b) ev.push({ t: tq, cat: catDe(a, b), txt: flecha(a, b, v(base[k - 1], 7), v(base[k], 7)), mal: b !== 1 });
         if (aa != null && bb != null && aa !== bb) ev.push({ t: tq, cat: 'alarma', txt: 'Alarmas ' + aa + ' → ' + bb, mal: bb > aa });
       }
@@ -728,7 +728,7 @@ h2{font-size:15px;color:#0b3c6f;margin:16px 0 10px;display:flex;align-items:cent
     var ev = [], base = antes ? [antes].concat(filas) : filas, largo = hasta - desde > 864e5;
     for (var j = 1; j < base.length; j++) {
       var p = base[j - 1], q = base[j];
-      if (q[0] - p[0] > 5 * 60000) ev.push({ t: q[0], gap: 'Sin registro entre ' + hhmm(p[0], true) + ' y ' + hhmm(q[0], true) });
+      if (q[0] - p[0] > GAPH) ev.push({ t: q[0], gap: 'Sin registro entre ' + hhmm(p[0], true) + ' y ' + hhmm(q[0], true) });
       deps.forEach(function (k) {
         [['estado', ['marcha', 'parados', 'fs']], ['com', ['fgw', 'fnodo']]].forEach(function (G) {
           var cam = [], peor = false;
@@ -749,6 +749,8 @@ h2{font-size:15px;color:#0b3c6f;margin:16px 0 10px;display:flex;align-items:cent
     atarTips();
   }
   function fila(o, grupos) { var r = [new Date(o.ts).getTime()], d = o.datos || {}; grupos.forEach(function (k) { var x = d[k] || {}; CAMPOS.forEach(function (c) { r.push(x[c] == null ? null : x[c]); }); }); return r; }
+  /* hueco máximo entre registros para unir líneas: el recorrido pasa por cada base cada 30 min o más */
+  var GAPH = 90 * 60000;
   var VACIO_CAT = { estado: 'Sin cambios de estado (marcha / parado) en el período.', com: 'Sin fallas de comunicación en el período.', alarma: 'Sin cambios de alarmas en el período.' };
   function listaEventos(ev, largo, chip, cat) {
     return ev.length ? '<div>' + ev.slice(0, 300).map(function (e) {
@@ -803,7 +805,7 @@ h2{font-size:15px;color:#0b3c6f;margin:16px 0 10px;display:flex;align-items:cent
     var ev = [], base = histPrev ? [histPrev].concat(todas) : todas;
     for (var j = 1; j < base.length; j++) {
       var p0 = base[j - 1], q = base[j], tq = new Date(q.ts).getTime();
-      if (tq - new Date(p0.ts).getTime() > 6 * 60000) ev.push({ t: tq, gap: 'Sin registro entre ' + hhmm(new Date(p0.ts).getTime(), true) + ' y ' + hhmm(tq, true) });
+      if (tq - new Date(p0.ts).getTime() > GAPH) ev.push({ t: tq, gap: 'Sin registro entre ' + hhmm(new Date(p0.ts).getTime(), true) + ' y ' + hhmm(tq, true) });
       elegidos.forEach(function (p) {
         var a = v(p0, p, 0), b = v(q, p, 0), aa = v(p0, p, 4), bb = v(q, p, 4);
         if (a != null && b != null && a !== b) ev.push({ t: tq, k: p, cat: catDe(a, b), txt: flecha(a, b, v(p0, p, 7), v(q, p, 7)), mal: b !== 1 });
@@ -827,8 +829,8 @@ h2{font-size:15px;color:#0b3c6f;margin:16px 0 10px;display:flex;align-items:cent
       function dib() { if (!seg) return; var x0 = X(seg.a), x1 = Math.max(X(seg.b), x0 + 1); s += '<rect x="' + x0.toFixed(1) + '" y="' + y + '" width="' + (x1 - x0).toFixed(1) + '" height="14" fill="' + EST_COL[seg.e] + '"><title>' + esc(pz) + ' · ' + EST_TX[seg.e] + ' · ' + hhmm(seg.a, true) + ' a ' + hhmm(seg.b, true) + '</title></rect>'; seg = null; }
       for (var k = 0; k < todas.length; k++) {
         var x = ((todas[k].datos || {}).pozos || {})[pz]; if (!x) { dib(); continue; }
-        var e = x[0] || 0, t0 = new Date(todas[k].ts).getTime(), t1 = k + 1 < todas.length ? new Date(todas[k + 1].ts).getTime() : Math.min(hasta, Date.now()); if (t1 - t0 > 6 * 60000) t1 = t0 + 2 * 60000;
-        if (seg && seg.e === e && t0 - seg.b <= 6 * 60000) seg.b = t1; else { dib(); seg = { e: e, a: t0, b: t1 }; }
+        var e = x[0] || 0, t0 = new Date(todas[k].ts).getTime(), t1 = k + 1 < todas.length ? new Date(todas[k + 1].ts).getTime() : Math.min(hasta, Date.now()); if (t1 - t0 > GAPH) t1 = t0 + 2 * 60000;
+        if (seg && seg.e === e && t0 - seg.b <= GAPH) seg.b = t1; else { dib(); seg = { e: e, a: t0, b: t1 }; }
       }
       dib();
     });
@@ -850,13 +852,13 @@ h2{font-size:15px;color:#0b3c6f;margin:16px 0 10px;display:flex;align-items:cent
     for (var i = 0; i <= 3; i++) { var tt = desde + (hasta - desde) * i / 3; s += '<text x="' + X(tt) + '" y="' + (H - 5) + '" text-anchor="' + (i === 0 ? 'start' : i === 3 ? 'end' : 'middle') + '" class="ax">' + hhmm(tt, largo) + '</text>'; }
     var fin = [];
     series.forEach(function (sr) {
-      var d = '', prev = null, ult = null;
+      var d = '', prev = null, ult = null, pun = [];
       sr.pts.forEach(function (p) {
-        if (p[1] == null) { prev = null; return; } var x = X(p[0]), y = Y(p[1]);
-        d += prev == null || p[0] - prev > 6 * 60000 ? 'M' + x.toFixed(1) + ' ' + y.toFixed(1) : escalon ? 'H' + x.toFixed(1) + 'V' + y.toFixed(1) : 'L' + x.toFixed(1) + ' ' + y.toFixed(1);
+        if (p[1] == null) { prev = null; return; } var x = X(p[0]), y = Y(p[1]); pun.push(x.toFixed(1) + ',' + y.toFixed(1));
+        d += prev == null || p[0] - prev > GAPH ? 'M' + x.toFixed(1) + ' ' + y.toFixed(1) : escalon ? 'H' + x.toFixed(1) + 'V' + y.toFixed(1) : 'L' + x.toFixed(1) + ' ' + y.toFixed(1);
         prev = p[0]; ult = { y: y, v: p[1] };
       });
-      if (d) { s += '<path d="' + d + '" fill="none" stroke="' + sr.col + '" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>'; fin.push({ n: sr.nom, c: sr.col, y: ult.y, v: ult.v }); }
+      if (d) { s += '<path d="' + d + '" fill="none" stroke="' + sr.col + '" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>'; if (pun.length <= 80) pun.forEach(function (q) { var c = q.split(','); s += '<circle cx="' + c[0] + '" cy="' + c[1] + '" r="2.5" fill="' + sr.col + '"/>'; }); fin.push({ n: sr.nom, c: sr.col, y: ult.y, v: ult.v }); }
     });
     fin.sort(function (a, b) { return a.y - b.y; });
     for (var j = 1; j < fin.length; j++) if (fin[j].y - fin[j - 1].y < 15) fin[j].y = fin[j - 1].y + 15;
