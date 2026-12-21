@@ -141,6 +141,8 @@ h2{font-size:15px;color:#0b3c6f;margin:16px 0 10px;display:flex;align-items:cent
 .prt tr.tot td{background:#0b3c6f;color:#fff;font-weight:700;text-align:right}.prt tr.tot td:first-child{text-align:left;background:#0b3c6f}.sc{color:#8e44ad;font-weight:600}
 .pbar{display:inline-block;width:46px;height:6px;border-radius:3px;background:#eef1f4;margin-right:6px;vertical-align:middle;overflow:hidden}.pbar i{display:block;height:100%;background:#2bb673}
 .prt tr.bh{cursor:pointer}.prt tr.bh td{text-align:right;font-variant-numeric:tabular-nums}.prt tr.bh td:first-child{text-align:left;background:#e8f1fb}.prt tr.bh td small{font-weight:500}.prt tr.bh.ab td{background:#d6e7f8}.flc{display:inline-block;width:14px;color:#1565c0}.prt tr.pzr td:first-child{padding-left:22px}
+.nav{margin-top:6px;padding-top:10px}
+.tabs{padding:6px 16px}.tabs button{padding:6px 8px;font-size:13px;border-radius:16px}
 </style>
 </head>
 <body>
@@ -173,6 +175,10 @@ h2{font-size:15px;color:#0b3c6f;margin:16px 0 10px;display:flex;align-items:cent
   var PAL = ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17', '#6a4ce2', '#ec4647'];
   var CARD = ['#1565c0', '#29a9e0', '#0e8f8f', '#3a78b0'];
   var BASES = ['PASM', 'PAN', 'PAME', 'PAMR', 'PAO', 'PAMO', 'PAFV', 'PAPP', 'PAA'];
+  /* departamento del usuario: 'todos' (ve todo) u 'oeste' / 'norte' / 'sur' (solo su región) */
+  var MIDEP = 'todos';
+  function DEPS() { return MIDEP === 'todos' ? DEPS() : [MIDEP]; }
+  function baseVisible(b) { return MIDEP === 'todos' || (DEP_BASES[MIDEP] || []).indexOf(b) >= 0; }
   var CAMPOS = ['total', 'marcha', 'parados', 'fs', 'caudal', 'presion', 'fgw', 'fnodo'], CI = {}; CAMPOS.forEach(function (c, i) { CI[c] = i; });
   var NOMC = { marcha: 'Marcha', parados: 'Parados', fs: 'Fuera serv.', fgw: 'Falla gateway', fnodo: 'Falla nodo', caudal: 'Caudal', presion: 'Presión', total: 'Total' };
   var EST_TX = ['Sin dato', 'En marcha', 'Parado', 'Otro estado'], EST_COL = ['#c3ccd6', '#2bb673', '#e8a317', '#d64545'];
@@ -241,11 +247,13 @@ h2{font-size:15px;color:#0b3c6f;margin:16px 0 10px;display:flex;align-items:cent
     if (actual === PROD) { pintarProd(); return; }
     if (vista === 'vivo') { $('app').innerHTML = '<div class="vacio">Cargando…</div>'; actualizar(); } else { pintarHist(); actualizar(true); }
   }
+  var navCentrado = null, navScroll = 0;
   function pintarNav() {
+    var nv0 = document.querySelector('#nav .nav'); if (nv0) navScroll = nv0.scrollLeft;
     var porBase = {}; pantallas.forEach(function (x) { if (x.pantalla !== VG) { var c = codigoDe(x.pantalla); (porBase[c] = porBase[c] || []).push(x.pantalla); } });
     var codAct = actual === VG || actual === PROD ? null : codigoDe(actual);
     var h = '<div class="nav"><button data-p="' + esc(VG) + '"' + (actual === VG ? ' class="act"' : '') + '>Vista Global</button>' +
-      BASES.map(function (b) {
+      BASES.filter(baseVisible).map(function (b) {
         var lista = porBase[b] || [], gen = lista.filter(function (t) { return t === baseDe(t); })[0] || lista.sort(function (a, b2) { return a.length - b2.length; })[0];
         var nv = AV.listo ? sinVer(b, 'estado').length : 0;
         return '<button ' + (lista.length ? 'data-p="' + esc(gen) + '"' : 'disabled title="Sin datos todavía"') + (codAct === b ? ' class="act"' : '') + '>' + b + (nv ? '<span class="bdg">' + (nv > 99 ? '99+' : nv) + '</span>' : '') + '</button>';
@@ -261,7 +269,9 @@ h2{font-size:15px;color:#0b3c6f;margin:16px 0 10px;display:flex;align-items:cent
     Array.prototype.forEach.call(document.querySelectorAll('#nav [data-p]'), function (b) {
       b.onclick = function () { irA(b.getAttribute('data-p')); };
     });
-    var act = document.querySelector('#nav .act'); if (act && act.scrollIntoView) try { act.scrollIntoView({ inline: 'center', block: 'nearest' }); } catch (e) {}
+    /* centrar la base elegida solo de costado (sin mover la página hacia arriba) y solo al cambiar de pantalla */
+    var act = document.querySelector('#nav .act'), nvx = document.querySelector('#nav .nav');
+    if (act && nvx) { if (navCentrado !== actual) { navCentrado = actual; nvx.scrollLeft = Math.max(0, act.offsetLeft - (nvx.clientWidth - act.offsetWidth) / 2); } else nvx.scrollLeft = navScroll; }
   }
 
   /* ---------- login ---------- */
@@ -288,6 +298,11 @@ h2{font-size:15px;color:#0b3c6f;margin:16px 0 10px;display:flex;align-items:cent
     return m;
   }
   function iniciar() {
+    get('scada_usuarios', 'select=departamento&limit=1').then(function (a) {
+      var d = a && a[0] && a[0].departamento; d = /^(oeste|norte|sur)$/.test(d || '') ? d : 'todos';
+      if (d !== MIDEP) { MIDEP = d; pintarNav(); if (vista === 'vivo') actualizar(); }
+      var el = $('titulo'); if (el && MIDEP !== 'todos') document.title = 'Pozos de Agua · ' + INFO[MIDEP].nom;
+    }).catch(function () {});
     $('tabs').style.display = 'flex'; $('estado').style.display = 'flex'; $('salir').style.display = 'block';
     actual = S.ultimaPantalla || VG; if (actual === PROD) actual = VG; $('titulo').textContent = actual;
     listarPantallas().then(function (l) { pantallas = l || []; if (actual !== VG && !infoPantalla(actual)) { actual = VG; $('titulo').textContent = actual; } pintarNav(); }).catch(function () { pintarNav(); });
@@ -386,11 +401,11 @@ h2{font-size:15px;color:#0b3c6f;margin:16px 0 10px;display:flex;align-items:cent
     if (!ultimo) { $('app').innerHTML = '<div class="vacio">' + (actual === VG ? 'Todavía no hay datos. La PC del trabajo tiene que tener el portal abierto con Mi vista activo y el envío a Supabase conectado.' : 'Todavía no hay datos de esta pantalla. Se cargan cuando se abre en la PC del trabajo con Mi vista activo.') + '</div>'; return; }
     var D = ultimo.datos || {}, tipo = tipoDe(D);
     if (tipo === 'tabla') return pintarTabla(D);
-    var grupos = tipo === 'vg' ? ['oeste', 'norte', 'sur'].filter(function (k) { return D[k]; }) : gruposDe(D), g = tipo === 'vg' ? D.global : null;
+    var grupos = tipo === 'vg' ? DEPS().filter(function (k) { return D[k]; }) : gruposDe(D), g = tipo === 'vg' ? (MIDEP === 'todos' ? D.global : D[MIDEP]) : null;
     if (!g || g.total == null) { g = { total: 0, marcha: 0, parados: 0, fs: 0, caudal: 0, fgw: 0, fnodo: 0 }; var ps = 0, np = 0; grupos.forEach(function (k) { var x = D[k] || {}; for (var c in g) g[c] += x[c] || 0; if (x.presion != null) { ps += x.presion; np++; } }); g.presion = np ? ps / np : null; }
     var vgc = tipo === 'vg', pA = actual;
     cargarAgg(pA, function () { if (actual === pA && vista === 'vivo') pintarVivo(); });
-    var aT = aggDe(pA, null);
+    var aT = aggDe(pA, actual === VG && MIDEP !== 'todos' ? [MIDEP] : null);
     function k2(m, html) { return vgc ? html.replace('<div class="k">', '<div class="k clic" data-m="' + m + '">') : html; }
     var h = avisoViejo() + '<div class="kpis">' +
       k2('pozos', kpi(ICO.pozo, '#e3f0fb', '#1565c0', 'Pozos', f1(g.total), '', vgc ? 'Ver historial ›' : '')) +
@@ -444,13 +459,13 @@ h2{font-size:15px;color:#0b3c6f;margin:16px 0 10px;display:flex;align-items:cent
   function cerrarHoja() { var sh = $('hoja'); if (sh) { sh.className = ''; sh.innerHTML = ''; } document.body.style.overflow = ''; }
   function valGlobal(datos, c) {
     if (DERIV[c]) {
-      var G = (datos || {}).global, t = { total: 0, fgw: 0, fnodo: 0 }, hay = false;
+      var G = MIDEP === 'todos' ? (datos || {}).global : null, t = { total: 0, fgw: 0, fnodo: 0 }, hay = false;
       if (G && G.total != null) return DERIV[c](G);
-      ['oeste', 'norte', 'sur'].forEach(function (k) { var x = (datos || {})[k]; if (x && x.total != null) { hay = true; t.total += x.total; t.fgw += x.fgw || 0; t.fnodo += x.fnodo || 0; } });
+      DEPS().forEach(function (k) { var x = (datos || {})[k]; if (x && x.total != null) { hay = true; t.total += x.total; t.fgw += x.fgw || 0; t.fnodo += x.fnodo || 0; } });
       return hay ? DERIV[c](t) : null;
     }
-    var g = (datos || {}).global; if (g && g[c] != null) return g[c];
-    var s = 0, n = 0; ['oeste', 'norte', 'sur'].forEach(function (k) { var x = (datos || {})[k]; if (x && x[c] != null) { s += x[c]; n++; } });
+    var g = MIDEP === 'todos' ? (datos || {}).global : (datos || {})[MIDEP]; if (g && g[c] != null) return g[c];
+    var s = 0, n = 0; DEPS().forEach(function (k) { var x = (datos || {})[k]; if (x && x[c] != null) { s += x[c]; n++; } });
     return n ? (c === 'presion' ? s / n : s) : null;
   }
   function abrirMetrica(m) {
@@ -481,11 +496,11 @@ h2{font-size:15px;color:#0b3c6f;margin:16px 0 10px;display:flex;align-items:cent
       });
     } else {
       var M = MET[m], pts = ptsG(m);
-      var series = [{ nom: m === 'presion' ? 'Promedio' : 'Total', col: '#0b3c6f', pts: pts }].concat(['oeste', 'norte', 'sur'].map(function (k) {
+      var series = [{ nom: m === 'presion' ? 'Promedio' : 'Total', col: '#0b3c6f', pts: pts }].concat(DEPS().map(function (k) {
         return { nom: INFO[k].nom, col: LDEP[k], pts: rows.map(function (r) { return [new Date(r.ts).getTime(), valDe((r.datos || {})[k], m)]; }) };
       }));
       h += resumen(pts, M.dec, M.u) + grafico(series, M.t, M.u, desde, hasta, M.dec, M.esc);
-      h += '<h2>Por departamento</h2><div class="rss">' + ['oeste', 'norte', 'sur'].map(function (k) {
+      h += '<h2>Por departamento</h2><div class="rss">' + DEPS().map(function (k) {
         var v = rows.map(function (r) { return valDe((r.datos || {})[k], m); }).filter(function (x) { return x != null; });
         var a = v[0], b = v[v.length - 1], d = a == null || b == null ? null : Math.round((b - a) * 10) / 10;
         var cl = !d || !M.bueno ? '' : (d * M.bueno > 0 ? 'bien' : 'mal');
@@ -500,7 +515,7 @@ h2{font-size:15px;color:#0b3c6f;margin:16px 0 10px;display:flex;align-items:cent
         var evc = [];
         for (var jj = 1; jj < rows.length; jj++) {
           var pp = rows[jj - 1], qq = rows[jj], tqq = new Date(qq.ts).getTime();
-          ['oeste', 'norte', 'sur'].forEach(function (k) {
+          DEPS().forEach(function (k) {
             cs.forEach(function (c) { var a = ((pp.datos || {})[k] || {})[c], b = ((qq.datos || {})[k] || {})[c]; if (a != null && b != null && a !== b) evc.push({ t: tqq, k: k, cat: 'com', txt: NM[c] + ' ' + f1(a) + ' → ' + f1(b), mal: b > a }); });
           });
         }
@@ -511,7 +526,7 @@ h2{font-size:15px;color:#0b3c6f;margin:16px 0 10px;display:flex;align-items:cent
         var ev = [];
         for (var j = 1; j < rows.length; j++) {
           var p = rows[j - 1], q = rows[j], tq = new Date(q.ts).getTime();
-          ['oeste', 'norte', 'sur'].forEach(function (k) {
+          DEPS().forEach(function (k) {
             var a = ((p.datos || {})[k] || {})[m], b = ((q.datos || {})[k] || {})[m];
             if (a != null && b != null && a !== b) ev.push({ t: tq, k: k, txt: MET[m].t.replace('Pozos ', '') + ' ' + f1(a) + ' → ' + f1(b), mal: (b - a) * MET[m].bueno < 0 });
           });
@@ -596,7 +611,7 @@ h2{font-size:15px;color:#0b3c6f;margin:16px 0 10px;display:flex;align-items:cent
         var P = (r.datos || {}).pozos; if (!P) return; var t = new Date(r.ts).getTime();
         Object.keys(P).forEach(function (pz) {
           var x = P[pz] || [], e = x[0] || 0, k = r.pantalla + '|' + pz, u = AV.ult[k];
-          if (u && u.e !== e) { AV.ev.push({ t: t, base: codigoDe(r.pantalla), pant: r.pantalla, pozo: pz, de: u.e, a: e, rde: u.raw, ra: x[7] || null, cat: catDe(u.e, e), antes: u.t }); if (AV.listo) nuevos++; }
+          if (u && u.e !== e && baseVisible(codigoDe(r.pantalla))) { AV.ev.push({ t: t, base: codigoDe(r.pantalla), pant: r.pantalla, pozo: pz, de: u.e, a: e, rde: u.raw, ra: x[7] || null, cat: catDe(u.e, e), antes: u.t }); if (AV.listo) nuevos++; }
           AV.ult[k] = { e: e, t: t, raw: x[7] || null };
         });
         if (t > AV.desde) AV.desde = t;
@@ -737,7 +752,7 @@ h2{font-size:15px;color:#0b3c6f;margin:16px 0 10px;display:flex;align-items:cent
     var TH = 0, TV = 0, nM = 0, nQ = 0;
     filas.forEach(function (f) { TH += f.h; TV += f.vol; if (f.cur && f.cur.e === 1) nM++; if (f.conQ) nQ++; });
     var nomMes = ini.toLocaleDateString('es-AR', { month: 'long', year: 'numeric' });
-    var opts = '<option value="todos">Todos los pozos</option>' + ['oeste', 'norte', 'sur'].map(function (d) { return '<option value="' + d + '">Departamento ' + INFO[d].nom + '</option>'; }).join('') + BASES.map(function (b) { return '<option value="' + b + '">' + b + '</option>'; }).join('');
+    var opts = '<option value="todos">Todos los pozos</option>' + DEPS().map(function (d) { return '<option value="' + d + '">Departamento ' + INFO[d].nom + '</option>'; }).join('') + BASES.filter(baseVisible).map(function (b) { return '<option value="' + b + '">' + b + '</option>'; }).join('');
     var h = '<div class="prc"><div class="seg2"><button data-mes="0"' + (off === 0 ? ' class="on"' : '') + '>Este mes</button><button data-mes="1"' + (off === 1 ? ' class="on"' : '') + '>Mes anterior</button></div>' +
       '<select id="prF">' + opts + '</select><input id="prB" type="search" placeholder="Buscar pozo" value="' + esc(PR.busca) + '"><button id="prCsv" class="csvb">Descargar CSV</button></div>' +
       '<div class="hnota" id="prProg">' + esc(PR.prog || ('Producción de ' + nomMes + (off === 0 ? ' hasta ahora' : '') + '. Horas en marcha y volumen = caudal × tiempo en marcha. Si un pozo no comunica, se cuenta con el último estado que tenía.')) + '</div>' +
@@ -840,7 +855,7 @@ h2{font-size:15px;color:#0b3c6f;margin:16px 0 10px;display:flex;align-items:cent
   function cuerpoHist() {
     var todas = histFilas || [], muestra = todas.length ? todas[todas.length - 1].datos : (histPrev && histPrev.datos) || (ultimo && ultimo.datos) || {};
     if (tipoDe(muestra) === 'tabla') return histTabla(todas);
-    var esVG = actual === VG, grupos = esVG ? ['oeste', 'norte', 'sur'] : (function () { var m = {}; todas.concat(histPrev ? [histPrev] : []).forEach(function (r) { gruposDe(r.datos).forEach(function (k) { m[k] = 1; }); }); return Object.keys(m); })();
+    var esVG = actual === VG, grupos = esVG ? DEPS() : (function () { var m = {}; todas.concat(histPrev ? [histPrev] : []).forEach(function (r) { gruposDe(r.datos).forEach(function (k) { m[k] = 1; }); }); return Object.keys(m); })();
     var nom = {}, col = {}; grupos.forEach(function (k, i) { nom[k] = esVG ? INFO[k].nom : nombreGrupo(muestra, k); col[k] = PAL[i % 8]; });
     var sel = $('hSel'); $('hSelL').firstChild.nodeValue = esVG ? 'Departamento' : 'Grupo';
     sel.innerHTML = '<option value="todos">Todos</option>' + grupos.map(function (k) { return '<option value="' + k + '">' + esc(nom[k]) + '</option>'; }).join(''); sel.value = grupos.indexOf(hR.dep) >= 0 ? hR.dep : 'todos';
