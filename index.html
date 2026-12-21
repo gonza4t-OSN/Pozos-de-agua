@@ -241,6 +241,18 @@ h2{font-size:15px;color:#0b3c6f;margin:16px 0 10px;display:flex;align-items:cent
   /* ---------- estado general ---------- */
   var actual = VG, vista = 'vivo', pantallas = [], ultimo = null, errUlt = null, timer = null;
   function codigoDe(p) { return String(p).split(' - ')[0].trim().toUpperCase(); }
+  /* se descartan pantallas mal guardadas sin ' - ' (por ej. "PAME" sola, que salía como un segundo General vacío) */
+  function claveP(p) { return String(p).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').replace(/([a-z])\1+/g, '$1').trim(); }
+  /* además, si una pantalla quedó guardada dos veces con el nombre apenas distinto (ej. "Abril" y "Abrill"), se deja la que tiene el dato más nuevo */
+  function valida(l) {
+    var m = {};
+    l.forEach(function (x) {
+      if (x.pantalla !== VG && String(x.pantalla).indexOf(' - ') <= 0) return;
+      var k = claveP(x.pantalla), y = m[k];
+      if (!y || String(x.ultimo || '') > String(y.ultimo || '')) m[k] = x;
+    });
+    return Object.keys(m).map(function (k) { return m[k]; });
+  }
   function baseDe(p) { return String(p).split(' - ').slice(0, 2).join(' - '); }
   function tipoDe(datos) { return actual === VG ? 'vg' : datos && datos.pozos ? 'tabla' : 'base'; }
   function infoPantalla(p) { for (var i = 0; i < pantallas.length; i++) if (pantallas[i].pantalla === p) return pantallas[i]; return null; }
@@ -311,10 +323,10 @@ h2{font-size:15px;color:#0b3c6f;margin:16px 0 10px;display:flex;align-items:cent
     }).catch(function () {});
     $('tabs').style.display = 'flex'; $('estado').style.display = 'flex'; $('salir').style.display = 'block';
     actual = S.ultimaPantalla || VG; if (actual === PROD) actual = VG; $('titulo').textContent = actual;
-    listarPantallas().then(function (l) { pantallas = l || []; if (actual !== VG && !infoPantalla(actual)) { actual = VG; $('titulo').textContent = actual; } pintarNav(); }).catch(function () { pintarNav(); });
+    listarPantallas().then(function (l) { pantallas = valida(l || []); if (actual !== VG && !infoPantalla(actual)) { actual = VG; $('titulo').textContent = actual; } pintarNav(); }).catch(function () { pintarNav(); });
     actualizar(); cargarAvisos();
     if (!$('notif')) { var nd = document.createElement('div'); nd.id = 'notif'; $('app').parentNode.insertBefore(nd, $('app')); }
-    clearInterval(timer); timer = setInterval(function () { cargarAvisos(); if (vista === 'vivo') actualizar(); else actualizar(true); listarPantallas().then(function (l) { pantallas = l || pantallas; pintarNav(); }).catch(function () {}); }, 20000);
+    clearInterval(timer); timer = setInterval(function () { cargarAvisos(); if (vista === 'vivo') actualizar(); else actualizar(true); listarPantallas().then(function (l) { pantallas = l ? valida(l) : pantallas; pintarNav(); }).catch(function () {}); }, 20000);
   }
   function actualizar(soloEstado) {
     var p = actual;
