@@ -177,7 +177,7 @@ h2{font-size:15px;color:#0b3c6f;margin:16px 0 10px;display:flex;align-items:cent
   var BASES = ['PASM', 'PAN', 'PAME', 'PAMR', 'PAO', 'PAMO', 'PAFV', 'PAPP', 'PAA'];
   /* departamento del usuario: 'todos' (ve todo) u 'oeste' / 'norte' / 'sur' (solo su región) */
   var MIDEP = 'todos';
-  function DEPS() { return MIDEP === 'todos' ? DEPS() : [MIDEP]; }
+  function DEPS() { return MIDEP === 'todos' ? ['oeste', 'norte', 'sur'] : [MIDEP]; }
   function baseVisible(b) { return MIDEP === 'todos' || (DEP_BASES[MIDEP] || []).indexOf(b) >= 0; }
   var CAMPOS = ['total', 'marcha', 'parados', 'fs', 'caudal', 'presion', 'fgw', 'fnodo'], CI = {}; CAMPOS.forEach(function (c, i) { CI[c] = i; });
   var NOMC = { marcha: 'Marcha', parados: 'Parados', fs: 'Fuera serv.', fgw: 'Falla gateway', fnodo: 'Falla nodo', caudal: 'Caudal', presion: 'Presión', total: 'Total' };
