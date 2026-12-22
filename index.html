@@ -184,6 +184,18 @@ h2{font-size:15px;color:#0b3c6f;margin:16px 0 10px;display:flex;align-items:cent
 .lf{background:#fff;border-radius:12px;overflow:hidden;margin-bottom:12px}.lfb{background:#eaf4fb;color:#0b3c6f;font-weight:700;font-size:12px;padding:6px 12px}
 .lfr{display:flex;width:100%;align-items:center;gap:10px;background:#fff;border:0;border-top:1px solid #e8f0f7;padding:9px 12px;text-align:left;font:inherit;color:#0b2e52;cursor:pointer}
 .lfr small{display:block;font-size:11px;color:#4a6584}.lf1{flex:1.2;min-width:0}.lf2{flex:1;min-width:0}.lfr .alx{font-size:12px;color:#b02a2a}.lfr .est{flex:none;font-size:11px}
+.mapab{background:#0e8f8f;border-color:#0e8f8f;color:#fff}.mapab.act{background:#fff;color:#0b6f6f}
+#mapa{height:calc(100vh - 270px);min-height:380px;border-radius:12px;overflow:hidden;background:#e4ecf2;box-shadow:0 1px 4px rgba(11,60,111,.12);position:relative;z-index:0}
+.mpf{display:flex;gap:6px;overflow-x:auto;padding:14px 0 10px}.mpf select,.mpf button{flex:none;font:inherit;font-size:13px;border:1px solid #c9e2f4;border-radius:8px;background:#fff;color:#1565c0;padding:7px 11px;cursor:pointer}.mpf button.on{background:#1565c0;border-color:#1565c0;color:#fff}
+.mpl{display:flex;flex-wrap:wrap;gap:5px 14px;padding:9px 2px;font-size:12px;color:#0b2e52}.mpl span{display:inline-flex;align-items:center;gap:5px}.mpl i{width:12px;height:12px;border-radius:50%;box-sizing:border-box}
+.mpi{background:none;border:0;display:flex!important;align-items:center;justify-content:center}
+.mpe{display:inline-flex;align-items:center;gap:5px;white-space:nowrap;background:#fff;border:2px solid;border-radius:13px;padding:3px 9px 3px 7px;font:600 12.5px/1.2 system-ui,sans-serif;color:#0b2e52;box-shadow:0 1px 4px rgba(11,40,80,.3)}
+.mpe i{width:10px;height:10px;border-radius:50%;flex:none}.mpe em{font-style:normal;color:#b02a2a;animation:tit2 1.2s ease-in-out infinite}.mpe.sc{border-color:#d64545;background:#fdeaea;color:#9b1c1c}
+.mpo{width:13px;height:13px;border-radius:50%;border:2px solid #fff;box-shadow:0 1px 3px rgba(11,40,80,.5);box-sizing:content-box}.mpo.sc{border-color:#d64545;animation:tit2 1.2s ease-in-out infinite}
+.mpp{font-size:13px;color:#0b2e52}.mpp small{color:#4a6584;font-size:12px}.mpt{display:flex;align-items:center;gap:8px}.mpt b{font-size:17px}
+.mpd{display:flex;gap:6px;margin:8px 0 5px}.mpd span{flex:1;background:#f1f8fd;border-radius:8px;padding:5px 8px;font-size:11.5px;color:#3b5a78}.mpd b{display:block;font-size:14px;color:#0b2e52}.mpok{background:#e6f6ed;color:#1b6e43;border-radius:8px;padding:5px 8px;margin-top:8px;font-size:12.5px}
+.mpb{display:flex;gap:6px;margin-top:10px}.mpb button,.mpb a{flex:1;text-align:center;font:600 13px system-ui,sans-serif;border-radius:8px;padding:8px 4px;border:1px solid #1565c0;background:#1565c0;color:#fff!important;text-decoration:none;cursor:pointer}.mpb a{background:#fff;color:#1565c0!important}
+.mps{display:flex;flex-wrap:wrap;gap:6px}.mps span{background:#fff;border-radius:8px;padding:5px 9px;font-size:13px;color:#0b2e52}.mps small{color:#4a6584}
 </style>
 </head>
 <body>
@@ -308,10 +320,11 @@ h2{font-size:15px;color:#0b3c6f;margin:16px 0 10px;display:flex;align-items:cent
   function infoPantalla(p) { for (var i = 0; i < pantallas.length; i++) if (pantallas[i].pantalla === p) return pantallas[i]; return null; }
 
   function irA(p) {
-    if (!p || p === actual) return; var bAnt = actual === VG || actual === PROD ? null : codigoDe(actual); actual = p;
-    var bNue = actual === VG || actual === PROD ? null : codigoDe(actual); if (bNue !== bAnt) { if ($('notif')) $('notif').innerHTML = ''; AV.mostrado = null; if (bNue && AV.listo) mostrarAviso(bNue, false); } S.ultimaPantalla = p; guardar(); ultimo = null; hR.dep = 'todos'; hT.pozo = 'todos'; tBusca = ''; tFiltro = 'todos';
+    if (!p || p === actual) return; var bAnt = actual === VG || esp(actual) ? null : codigoDe(actual); actual = p;
+    var bNue = actual === VG || esp(actual) ? null : codigoDe(actual); if (bNue !== bAnt) { if ($('notif')) $('notif').innerHTML = ''; AV.mostrado = null; if (bNue && AV.listo) mostrarAviso(bNue, false); } S.ultimaPantalla = p; guardar(); ultimo = null; hR.dep = 'todos'; hT.pozo = 'todos'; tBusca = ''; tFiltro = 'todos';
     pintarNav(); $('titulo').textContent = actual; window.scrollTo(0, 0);
-    $('tabs').style.display = actual === PROD ? 'none' : 'flex';
+    $('tabs').style.display = esp(actual) ? 'none' : 'flex'; if (bAnt === null) quitarMapa();
+    if (actual === MAPA) { pintarMapa(); return; }
     if (actual === PROD) { pintarProd(); return; }
     if (vista === 'vivo') { $('app').innerHTML = '<div class="vacio">Cargando…</div>'; actualizar(); } else { pintarHist(); actualizar(true); }
   }
@@ -319,13 +332,13 @@ h2{font-size:15px;color:#0b3c6f;margin:16px 0 10px;display:flex;align-items:cent
   function pintarNav() {
     var nv0 = document.querySelector('#nav .nav'); if (nv0) navScroll = nv0.scrollLeft;
     var porBase = {}; pantallas.forEach(function (x) { if (x.pantalla !== VG) { var c = codigoDe(x.pantalla); (porBase[c] = porBase[c] || []).push(x.pantalla); } });
-    var codAct = actual === VG || actual === PROD ? null : codigoDe(actual);
+    var codAct = actual === VG || esp(actual) ? null : codigoDe(actual);
     var h = '<div class="nav"><button data-p="' + esc(VG) + '"' + (actual === VG ? ' class="act"' : '') + '>Vista Global</button>' +
       BASES.filter(baseVisible).map(function (b) {
         var lista = porBase[b] || [], gen = lista.filter(function (t) { return t === baseDe(t); })[0] || lista.sort(function (a, b2) { return a.length - b2.length; })[0];
         var nv = AV.listo ? sinVer(b, 'estado').length : 0;
         return '<button ' + (lista.length ? 'data-p="' + esc(gen) + '"' : 'disabled title="Sin datos todavía"') + (codAct === b ? ' class="act"' : '') + '>' + b + (nv ? '<span class="bdg">' + (nv > 99 ? '99+' : nv) + '</span>' : '') + '</button>';
-      }).join('') + '<button data-p="' + esc(PROD) + '" class="prodb' + (actual === PROD ? ' act' : '') + '">Producción</button></div>';
+      }).join('') + '<button data-p="' + esc(PROD) + '" class="prodb' + (actual === PROD ? ' act' : '') + '">Producción</button><button data-p="' + esc(MAPA) + '" class="mapab' + (actual === MAPA ? ' act' : '') + '">Mapa</button></div>';
     if (codAct && porBase[codAct]) {
       var subs = porBase[codAct].slice().sort(function (a, b) { return a.split(' - ').length - b.split(' - ').length || a.localeCompare(b); });
       if (subs.length > 1) h += '<div class="nav sub">' + subs.map(function (t) {
@@ -372,7 +385,7 @@ h2{font-size:15px;color:#0b3c6f;margin:16px 0 10px;display:flex;align-items:cent
       var el = $('titulo'); if (el && MIDEP !== 'todos') document.title = 'Pozos de Agua · ' + INFO[MIDEP].nom;
     }).catch(function () {});
     $('tabs').style.display = 'flex'; $('estado').style.display = 'flex'; $('salir').style.display = 'block';
-    actual = S.ultimaPantalla || VG; if (actual === PROD) actual = VG; $('titulo').textContent = actual;
+    actual = S.ultimaPantalla || VG; if (esp(actual)) actual = VG; $('titulo').textContent = actual;
     listarPantallas().then(function (l) { pantallas = valida(l || []); if (actual !== VG && !infoPantalla(actual)) { actual = VG; $('titulo').textContent = actual; } pintarNav(); }).catch(function () { pintarNav(); });
     actualizar(); cargarAvisos();
     if (!$('notif')) { var nd = document.createElement('div'); nd.id = 'notif'; $('app').parentNode.insertBefore(nd, $('app')); }
@@ -381,6 +394,7 @@ h2{font-size:15px;color:#0b3c6f;margin:16px 0 10px;display:flex;align-items:cent
   function actualizar(soloEstado) {
     var p = actual;
     if (p === PROD) { cargarProd(true); return; }
+    if (p === MAPA) return; /* el mapa se refresca con cargarAvisos */
     ultimaDe(p).then(function (r) { if (p !== actual) return; ultimo = r; errUlt = null; if (!soloEstado && vista === 'vivo') pintarVivo(); pintarEstado(); })
       .catch(function (e) { if (String(e.message) === 'sesion') return pantallaLogin('La sesión venció. Ingresá de nuevo.'); errUlt = traducir(e); pintarEstado(); if (vista === 'vivo' && !ultimo) $('app').innerHTML = '<div class="vacio">' + esc(errUlt) + '</div>'; });
   }
@@ -732,14 +746,15 @@ h2{font-size:15px;color:#0b3c6f;margin:16px 0 10px;display:flex;align-items:cent
         Object.keys(P).forEach(function (pz) {
           var x = P[pz] || [], e = x[0] || 0, pant = canon(r.pantalla), k = pant + '|' + pz, u = AV.ult[k];
           if (u && u.e !== e && baseVisible(codigoDe(r.pantalla))) { AV.ev.push({ t: t, base: codigoDe(r.pantalla), pant: pant, pozo: pz, de: u.e, a: e, rde: u.raw, ra: x[7] || null, cat: catDe(u.e, e), antes: u.t }); if (AV.listo) nuevos++; }
-          var al = x[4] || 0, ig = u && u.al === al; AV.ult[k] = { e: e, t: t, raw: x[7] || null, al: al, da: ig ? u.da : t, dk: ig ? u.dk : !!u };
+          var al = x[4] || 0, ig = u && u.al === al; AV.ult[k] = { e: e, t: t, raw: x[7] || null, pr: x[1], q: x[2], al: al, da: ig ? u.da : t, dk: ig ? u.dk : !!u };
         });
         if (t > AV.desde) AV.desde = t;
       });
       var lim = Date.now() - 24 * 36e5; AV.ev = AV.ev.filter(function (e) { return e.t >= lim; });
       var prim = !AV.listo; AV.listo = true; AV.cargando = false; pintarNav(); pintarLista();
-      if (prim && vista === 'vivo' && ultimo && actual !== PROD && tipoDe(ultimo.datos) !== 'tabla') pintarVivo();
-      var cb = actual === VG ? null : codigoDe(actual);
+      if (prim && vista === 'vivo' && ultimo && !esp(actual) && tipoDe(ultimo.datos) !== 'tabla') pintarVivo();
+      if (actual === MAPA) { refrescarMapa(); return; }
+      var cb = actual === VG || esp(actual) ? null : codigoDe(actual);
       if (cb && (AV.mostrado !== cb || nuevos)) mostrarAviso(cb, nuevos > 0);
       if (vista === 'vivo' && ultimo && tipoDe(ultimo.datos) === 'tabla') pintarVivo();
     }).catch(function () { AV.cargando = false; });
@@ -803,6 +818,93 @@ h2{font-size:15px;color:#0b3c6f;margin:16px 0 10px;display:flex;align-items:cent
   }
 
   /* ---------- producción mensual: horas de marcha y volumen de cada pozo ---------- */
+  /* ---------- mapa de pozos ---------- */
+  var MAPA = 'Mapa', MP = { ub: null, err: null, map: null, capa: null, sig: '', f: 'todos', base: 'todas', ab: null, ajustado: false };
+  function esp(p) { return p === PROD || p === MAPA; }
+  function cargarLeaflet() {
+    if (window.L && window.L.map) return Promise.resolve();
+    if (MP.lib) return MP.lib;
+    function de(u) { return new Promise(function (ok, mal) {
+      var c = document.createElement('link'); c.rel = 'stylesheet'; c.href = u + 'leaflet.css'; c.integrity = 'sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY='; c.crossOrigin = ''; document.head.insertBefore(c, document.head.firstChild);
+      var j = document.createElement('script'); j.src = u + 'leaflet.js'; j.integrity = 'sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo='; j.crossOrigin = ''; j.onload = ok; j.onerror = function () { mal(new Error('No se pudo cargar el mapa. Revisá la conexión a internet.')); }; document.head.appendChild(j);
+    }); }
+    MP.lib = de('https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/').catch(function () { return de('https://unpkg.com/leaflet@1.9.4/dist/'); });
+    MP.lib.catch(function () { MP.lib = null; }); return MP.lib;
+  }
+  function quitarMapa() { if (MP.map) { MP.map.remove(); MP.map = null; MP.capa = null; } MP.sig = ''; MP.ab = null; MP.ajustado = false; }
+  function sinComP(u) { return u.al > 0 || (u.e === 3 && /comunic/i.test(u.raw || '')); }
+  function pozosMapa() {
+    var v = {}, L0 = [];
+    (MP.ub || []).forEach(function (x) { var pant = canon(x.pantalla), k = pant + '|' + x.pozo; if (v[k] || !baseVisible(codigoDe(pant))) return; v[k] = 1;
+      var u = AV.ult[k] || null; if (u && u.t < AV.desde - 3 * 36e5) u = null;
+      L0.push({ k: k, pant: pant, pozo: x.pozo, base: codigoDe(pant), lat: x.lat == null ? null : +x.lat, lon: x.lon == null ? null : +x.lon, u: u, sc: !!u && sinComP(u) }); });
+    return L0;
+  }
+  function pasaF(x) { return (MP.base === 'todas' || x.base === MP.base) && (MP.f === 'todos' || (MP.f === 'sc' ? x.sc : !!x.u && x.u.e === (MP.f === 'marcha' ? 1 : 2))); }
+  function pintarMapa() {
+    quitarMapa();
+    $('app').innerHTML = '<div id="mpAv"></div><div class="mpf" id="mpF"></div><div id="mapa"><div class="vacio">Cargando el mapa…</div></div><div class="mpl"><span><i style="background:#2bb673"></i>En marcha</span><span><i style="background:#e8a317"></i>Parado</span><span><i style="background:#fdeaea;border:2px solid #d64545"></i>Sin comunicación</span><span><i style="background:#c3ccd6"></i>Sin dato reciente</span></div><div id="mpS"></div>';
+    var ub = MP.ub ? Promise.resolve(MP.ub) : get('rpc/scada_ubicaciones', '').then(function (a) { MP.ub = a || []; return MP.ub; });
+    Promise.all([ub, cargarLeaflet()]).then(function () {
+      if (actual !== MAPA || MP.map || !$('mapa')) return;
+      $('mapa').innerHTML = ''; var m = MP.map = L.map('mapa', { zoomControl: true, maxZoom: 19 }).setView([-34.7, -58.55], 10);
+      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>' }).addTo(m);
+      MP.capa = L.layerGroup().addTo(m); m.on('zoomend', function () { marcar(true); });
+      m.on('popupclose', function () { if (!MP.rehace) MP.ab = null; });
+      refrescarMapa();
+    }).catch(function (e) {
+      if (actual !== MAPA || !$('mapa')) return; if (String(e.message) === 'sesion') return pantallaLogin('La sesión venció. Ingresá de nuevo.');
+      var t = String(e.message); $('mapa').innerHTML = '<div class="vacio">' + (/404|PGRST202|scada_ubicaciones/.test(t) ? 'Falta preparar las ubicaciones: corré el archivo “Supabase mapa de pozos.sql” en Supabase, una sola vez.' : esc(traducir(e))) + '</div>';
+    });
+  }
+  function refrescarMapa() {
+    if (actual !== MAPA || !MP.map) return;
+    var T = pozosMapa(), B = T.filter(function (x) { return MP.base === 'todas' || x.base === MP.base; });
+    function n(f) { return B.filter(f).length; }
+    var bs = BASES.filter(function (b) { return T.some(function (x) { return x.base === b; }); });
+    var fs = [['todos', 'Todos', B.length], ['marcha', 'En marcha', n(function (x) { return x.u && x.u.e === 1; })], ['parado', 'Parados', n(function (x) { return x.u && x.u.e === 2; })], ['sc', 'Sin comunicación', n(function (x) { return x.sc; })]];
+    if (document.activeElement !== $('mpB')) {
+      $('mpF').innerHTML = '<select id="mpB" aria-label="Base"><option value="todas">Todas las bases</option>' + bs.map(function (b) { return '<option' + (MP.base === b ? ' selected' : '') + '>' + b + '</option>'; }).join('') + '</select>' + fs.map(function (f) { return '<button data-mf="' + f[0] + '"' + (MP.f === f[0] ? ' class="on"' : '') + '>' + f[1] + ' <b>' + (AV.listo ? f[2] : '…') + '</b></button>'; }).join('');
+      $('mpB').onchange = function () { MP.base = this.value; MP.ajustado = false; this.blur(); refrescarMapa(); };
+      Array.prototype.forEach.call(document.querySelectorAll('[data-mf]'), function (b) { b.onclick = function () { MP.f = b.getAttribute('data-mf'); refrescarMapa(); }; });
+    }
+    var min = AV.listo ? (Date.now() - AV.desde) / 60000 : 0;
+    $('mpAv').innerHTML = min >= 30 ? '<div class="aviso"><b>Datos no actualizados.</b> El último dato de los pozos es de las ' + hhmm(AV.desde, min > 600) + '.</div>' : '';
+    if (AV.listo) $('estado').innerHTML = '<span class="pt' + (min >= 30 ? ' viejo' : '') + '"></span>' + (min >= 30 ? 'Último dato: ' + hhmm(AV.desde, min > 600) : 'En vivo · ' + new Date(AV.desde).toLocaleTimeString('es-AR', { hour12: false }));
+    var sin = B.filter(function (x) { return x.lat == null; }), con = B.length - sin.length;
+    $('mpS').innerHTML = (B.length && !con ? '<div class="aviso">Ninguno de estos pozos tiene coordenadas cargadas, o el código no coincide con el de la app.</div>' : '') + (sin.length ? '<h2>Sin ubicación cargada · ' + sin.length + '</h2><div class="mps">' + sin.map(function (x) { return '<span>' + esc(x.pozo) + ' <small>' + esc(x.base) + '</small></span>'; }).join('') + '</div>' : '') + (!B.length ? '<div class="vacio">No hay pozos para mostrar.</div>' : '');
+    marcar(false);
+  }
+  function colE(x) { return x.u && x.u.e === 1 ? '#2bb673' : x.u && x.u.e === 2 ? '#e8a317' : '#c3ccd6'; }
+  function fichaMapa(x) {
+    var u = x.u, ec = u ? EST_COL[u.e] : '#c3ccd6';
+    return '<div class="mpp"><div class="mpt"><b>' + esc(x.pozo) + '</b><span class="est" style="background:' + ec + '22;color:' + (u && u.e === 2 ? '#8a5a00' : u && u.e ? ec : '#4a6584') + '">' + (u ? esc(txE(u.e, u.raw)) : 'Sin dato reciente') + '</span></div><small>' + esc(x.base + ' · ' + x.pant.split(' - ').slice(2).join(' - ')) + '</small>' +
+      (u && u.al ? camino(u.al) + '<small>' + (u.dk ? 'Desde las ' : 'Desde antes de las ') + hhmm(u.da, Date.now() - u.da > 72e6) + '</small>' : u && !x.sc ? '<div class="mpok">Comunicación normal</div>' : '') +
+      (u ? '<div class="mpd"><span>Caudal <b>' + (u.q == null ? '–' : f1(u.q) + ' m³/h') + '</b></span><span>Presión <b>' + (u.pr == null ? '–' : f1(u.pr, 1) + ' mca') + '</b></span></div><small>Dato de las ' + hhmm(u.t, Date.now() - u.t > 72e6) + '</small>' : '') +
+      '<div class="mpb"><button data-mh="1">Ver historial</button><a href="https://www.google.com/maps/dir/?api=1&destination=' + x.lat + ',' + x.lon + '" target="_blank" rel="noopener">Cómo llegar</a></div></div>';
+  }
+  function marcar(forzar) {
+    var m = MP.map; if (!m) return;
+    var P = pozosMapa().filter(function (x) { return x.lat != null && pasaF(x); }), sig = JSON.stringify([m.getZoom(), P.map(function (x) { return [x.k, x.u && [x.u.e, x.u.al, x.u.q, x.u.pr, x.u.raw], x.sc]; })]);
+    /* dos pozos cargados con la misma coordenada: se separan unos metros para poder tocarlos */
+    var c = {}; P.forEach(function (x) { var q = x.lat.toFixed(5) + ',' + x.lon.toFixed(5), i = c[q] = (c[q] || 0) + 1; x.la = x.lat; x.lo = x.lon; if (i > 1) { x.la += .00016 * Math.sin(i * 1.3); x.lo += .0002 * Math.cos(i * 1.3); } });
+    if (!MP.ajustado && P.length) { MP.ajustado = true; m.fitBounds(P.map(function (x) { return [x.la, x.lo]; }), { padding: [45, 30], maxZoom: 15, animate: false }); return marcar(true); }
+    if (!forzar && sig === MP.sig) return; MP.sig = sig;
+    var ab = MP.ab; MP.rehace = true; MP.capa.clearLayers(); MP.rehace = false;
+    /* etiqueta con nombre; si se tapan entre sí queda un punto y al acercar aparece el nombre. Primero las que no comunican */
+    var caj = [], ord = P.slice().sort(function (a, b) { return (b.sc ? 2 : 0) + (b.u && b.u.e === 2 ? 1 : 0) - (a.sc ? 2 : 0) - (a.u && a.u.e === 2 ? 1 : 0); });
+    ord.forEach(function (x) {
+      var pt = m.project([x.la, x.lo], m.getZoom()), tf = x.sc ? '⚠ ' + (x.u.al ? ALM[x.u.al] || 'Alarma' : 'Sin com.') : '', w = 30 + x.pozo.length * 8.5 + (tf ? 12 + tf.length * 7 : 0), h = 26;
+      var b = [pt.x - w / 2, pt.y - h / 2, pt.x + w / 2, pt.y + h / 2], libre = !caj.some(function (o) { return b[0] < o[2] && b[2] > o[0] && b[1] < o[3] && b[3] > o[1]; });
+      if (libre) caj.push(b); else caj.push([pt.x - 7, pt.y - 7, pt.x + 7, pt.y + 7]);
+      var col = colE(x), html = libre ? '<div class="mpe' + (x.sc ? ' sc' : '') + '" style="' + (x.sc ? '' : 'border-color:' + col) + '"><i style="background:' + col + '"></i>' + esc(x.pozo) + (tf ? ' <em>' + tf + '</em>' : '') + '</div>' : '<div class="mpo' + (x.sc ? ' sc' : '') + '" style="background:' + col + '"></div>';
+      var mk = L.marker([x.la, x.lo], { icon: L.divIcon({ className: 'mpi', html: html, iconSize: libre ? [w, h] : [20, 20] }), title: x.pozo, alt: x.pozo + (x.u ? ', ' + txE(x.u.e, x.u.raw) : '') + (x.sc ? ', sin comunicación' : ''), zIndexOffset: libre ? 1000 : 0 }).addTo(MP.capa);
+      mk.bindPopup(function () { return fichaMapa(x); }, { minWidth: 230, maxWidth: 280, autoPan: ab !== x.k });
+      mk.on('popupopen', function (e) { MP.ab = x.k; var bt = e.popup.getElement().querySelector('[data-mh]'); if (bt) bt.onclick = function () { irA(x.pant); setTimeout(function () { abrirPozo(x.pozo); }, 400); }; });
+      if (ab === x.k) mk.openPopup();
+    });
+  }
+
   var PROD = 'Producción', PRK = 'vgCelular.prod.v4', PR = { cache: {}, cargando: false, prog: '', mesSel: 0, filtro: 'todos', busca: '', t: 0, abiertas: {} };
   try { PR.cache = JSON.parse(localStorage.getItem(PRK) || '{}') || {}; } catch (e) { PR.cache = {}; }
   function mesClave(off) { var d = new Date(); d.setDate(1); d.setHours(0, 0, 0, 0); d.setMonth(d.getMonth() - off); return d; }
