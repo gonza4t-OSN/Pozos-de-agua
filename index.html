@@ -259,7 +259,11 @@ h2{font-size:15px;color:#0b3c6f;margin:16px 0 10px;display:flex;align-items:cent
   /* se descartan pantallas mal guardadas sin ' - ' (por ej. "PAME" sola, que salía como un segundo General vacío) */
   function claveP(p) { return String(p).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').replace(/([a-z])\1+/g, '$1').trim(); }
   /* además, si una pantalla quedó guardada dos veces con el nombre apenas distinto (ej. "Abril" y "Abrill"), se deja la que tiene el dato más nuevo */
+  /* el portal tiene esta batería cargada dos veces ("Abriil" y "Abril") con el mismo pozo: se toma como una sola */
+  function canon(p) { return String(p).replace(/Abriil+\b/, 'Abril'); }
   function valida(l) {
+    var nom = {}; l.forEach(function (x) { nom[x.pantalla] = 1; });
+    l = l.filter(function (x) { return canon(x.pantalla) === x.pantalla || !nom[canon(x.pantalla)]; });
     var m = {};
     l.forEach(function (x) {
       if (x.pantalla !== VG && String(x.pantalla).indexOf(' - ') <= 0) return;
@@ -644,8 +648,8 @@ h2{font-size:15px;color:#0b3c6f;margin:16px 0 10px;display:flex;align-items:cent
       rows.forEach(function (r) {
         var P = (r.datos || {}).pozos; if (!P) return; var t = new Date(r.ts).getTime();
         Object.keys(P).forEach(function (pz) {
-          var x = P[pz] || [], e = x[0] || 0, k = r.pantalla + '|' + pz, u = AV.ult[k];
-          if (u && u.e !== e && baseVisible(codigoDe(r.pantalla))) { AV.ev.push({ t: t, base: codigoDe(r.pantalla), pant: r.pantalla, pozo: pz, de: u.e, a: e, rde: u.raw, ra: x[7] || null, cat: catDe(u.e, e), antes: u.t }); if (AV.listo) nuevos++; }
+          var x = P[pz] || [], e = x[0] || 0, pant = canon(r.pantalla), k = pant + '|' + pz, u = AV.ult[k];
+          if (u && u.e !== e && baseVisible(codigoDe(r.pantalla))) { AV.ev.push({ t: t, base: codigoDe(r.pantalla), pant: pant, pozo: pz, de: u.e, a: e, rde: u.raw, ra: x[7] || null, cat: catDe(u.e, e), antes: u.t }); if (AV.listo) nuevos++; }
           AV.ult[k] = { e: e, t: t, raw: x[7] || null };
         });
         if (t > AV.desde) AV.desde = t;
@@ -716,7 +720,7 @@ h2{font-size:15px;color:#0b3c6f;margin:16px 0 10px;display:flex;align-items:cent
   }
 
   /* ---------- producción mensual: horas de marcha y volumen de cada pozo ---------- */
-  var PROD = 'Producción', PRK = 'vgCelular.prod.v3', PR = { cache: {}, cargando: false, prog: '', mesSel: 0, filtro: 'todos', busca: '', t: 0, abiertas: {} };
+  var PROD = 'Producción', PRK = 'vgCelular.prod.v4', PR = { cache: {}, cargando: false, prog: '', mesSel: 0, filtro: 'todos', busca: '', t: 0, abiertas: {} };
   try { PR.cache = JSON.parse(localStorage.getItem(PRK) || '{}') || {}; } catch (e) { PR.cache = {}; }
   function mesClave(off) { var d = new Date(); d.setDate(1); d.setHours(0, 0, 0, 0); d.setMonth(d.getMonth() - off); return d; }
   function prodGuardar() { try { var c = {}, k0 = ymd(mesClave(0)), k1 = ymd(mesClave(1)); [k0, k1].forEach(function (k) { if (PR.cache[k]) c[k] = PR.cache[k]; }); PR.cache = c; localStorage.setItem(PRK, JSON.stringify(c)); } catch (e) {} }
@@ -732,8 +736,8 @@ h2{font-size:15px;color:#0b3c6f;margin:16px 0 10px;display:flex;align-items:cent
     rows.forEach(function (r) {
       var t = new Date(r.ts).getTime(), P = r.pozos || (r.datos || {}).pozos; if (!P || t < M.ini || t >= M.fin) return;
       Object.keys(P).forEach(function (pz) {
-        var x = P[pz] || [], k = r.pantalla + '|' + pz;
-        var a = M.pz[k] || (M.pz[k] = { pant: r.pantalla, pozo: pz, h: 0, he: 0, vol: 0, hq: 0, est: 0, t: null, cur: null, ok: true, conQ: false, ult: null, tt: 0, mt: 0, mal: false });
+        var x = P[pz] || [], pant = canon(r.pantalla), k = pant + '|' + pz;
+        var a = M.pz[k] || (M.pz[k] = { pant: pant, pozo: pz, h: 0, he: 0, vol: 0, hq: 0, est: 0, t: null, cur: null, ok: true, conQ: false, ult: null, tt: 0, mt: 0, mal: false });
         if (a.t != null) { var dt = t - a.t; tramoP(a, Math.min(dt, MAXGAP), !a.ok); if (dt > MAXGAP) tramoP(a, dt - MAXGAP, true); if (dt <= MAXGAP) { a.tt += dt; if (a.mal) a.mt += dt; } }
         var ok = comOk(x);
         if (ok) { a.cur = { e: x[0], q: x[2] != null && x[0] === 1 ? x[2] : (x[0] === 1 ? null : 0) }; if (x[2] != null && x[2] > 0) a.conQ = true; }
