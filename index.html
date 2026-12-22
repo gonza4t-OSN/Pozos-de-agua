@@ -184,7 +184,7 @@ h2{font-size:15px;color:#0b3c6f;margin:16px 0 10px;display:flex;align-items:cent
 .lf{background:#fff;border-radius:12px;overflow:hidden;margin-bottom:12px}.lfb{background:#eaf4fb;color:#0b3c6f;font-weight:700;font-size:12px;padding:6px 12px}
 .lfr{display:flex;width:100%;align-items:center;gap:10px;background:#fff;border:0;border-top:1px solid #e8f0f7;padding:9px 12px;text-align:left;font:inherit;color:#0b2e52;cursor:pointer}
 .lfr small{display:block;font-size:11px;color:#4a6584}.lf1{flex:1.2;min-width:0}.lf2{flex:1;min-width:0}.lfr .alx{font-size:12px;color:#b02a2a}.lfr .est{flex:none;font-size:11px}
-.mapab{background:#0e8f8f;border-color:#0e8f8f;color:#fff}.mapab.act{background:#fff;color:#0b6f6f}
+.nav .mapab{background:#0e8f8f;border-color:#0e8f8f;color:#fff}.nav .mapab.act{background:#fff;color:#0b6f6f;border-color:#fff}
 #mapa{height:calc(100vh - 270px);min-height:380px;border-radius:12px;overflow:hidden;background:#e4ecf2;box-shadow:0 1px 4px rgba(11,60,111,.12);position:relative;z-index:0}
 .mpf{display:flex;gap:6px;overflow-x:auto;padding:14px 0 10px}.mpf select,.mpf button{flex:none;font:inherit;font-size:13px;border:1px solid #c9e2f4;border-radius:8px;background:#fff;color:#1565c0;padding:7px 11px;cursor:pointer}.mpf button.on{background:#1565c0;border-color:#1565c0;color:#fff}
 .mpl{display:flex;flex-wrap:wrap;gap:5px 14px;padding:9px 2px;font-size:12px;color:#0b2e52}.mpl span{display:inline-flex;align-items:center;gap:5px}.mpl i{width:12px;height:12px;border-radius:50%;box-sizing:border-box}
@@ -196,6 +196,7 @@ h2{font-size:15px;color:#0b3c6f;margin:16px 0 10px;display:flex;align-items:cent
 .mpd{display:flex;gap:6px;margin:8px 0 5px}.mpd span{flex:1;background:#f1f8fd;border-radius:8px;padding:5px 8px;font-size:11.5px;color:#3b5a78}.mpd b{display:block;font-size:14px;color:#0b2e52}.mpok{background:#e6f6ed;color:#1b6e43;border-radius:8px;padding:5px 8px;margin-top:8px;font-size:12.5px}
 .mpb{display:flex;gap:6px;margin-top:10px}.mpb button,.mpb a{flex:1;text-align:center;font:600 13px system-ui,sans-serif;border-radius:8px;padding:8px 4px;border:1px solid #1565c0;background:#1565c0;color:#fff!important;text-decoration:none;cursor:pointer}.mpb a{background:#fff;color:#1565c0!important}
 .mps{display:flex;flex-wrap:wrap;gap:6px}.mps span{background:#fff;border-radius:8px;padding:5px 9px;font-size:13px;color:#0b2e52}.mps small{color:#4a6584}
+.nav.sub button.act{background:#fff;color:#0b3c6f;border-color:#fff}
 </style>
 </head>
 <body>
@@ -266,7 +267,7 @@ h2{font-size:15px;color:#0b3c6f;margin:16px 0 10px;display:flex;align-items:cent
       return r.json();
     });
   }
-  function qP(p) { return 'pantalla=eq.' + encodeURIComponent(p) + '&'; }
+  function qP(p) { return 'pantalla=eq.' + encodeURIComponent(origen(p)) + '&'; }
   function ultimaDe(p) { return get('scada_vista_global', qP(p) + 'select=ts,datos&order=ts.desc&limit=1').then(function (a) { return a[0] || null; }); }
   function rango(p, desde, hasta) {
     var q = qP(p) + 'select=ts,datos&ts=gte.' + encodeURIComponent(new Date(desde).toISOString()) + '&ts=lte.' + encodeURIComponent(new Date(hasta).toISOString()) + '&order=ts.asc', todo = [];
@@ -302,11 +303,12 @@ h2{font-size:15px;color:#0b3c6f;margin:16px 0 10px;display:flex;align-items:cent
   /* se descartan pantallas mal guardadas sin ' - ' (por ej. "PAME" sola, que salía como un segundo General vacío) */
   function claveP(p) { return String(p).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').replace(/([a-z])\1+/g, '$1').trim(); }
   /* además, si una pantalla quedó guardada dos veces con el nombre apenas distinto (ej. "Abril" y "Abrill"), se deja la que tiene el dato más nuevo */
-  /* el portal tiene esta batería cargada dos veces ("Abriil" y "Abril") con el mismo pozo: se toma como una sola */
-  function canon(p) { return String(p).replace(/Abriil+\b/, 'Abril'); }
+  /* el portal tiene esta batería dos veces: el pozo real está en la mal escrita ("Abriil"); la otra ("Abril") no informa bien y se ignora. En la web siempre figura "Abril" */
+  function canon(p) { return String(p).replace(/Abriil\b/, 'Abril'); }
+  function pantMala(p) { return /POI 9 de Abril$/.test(String(p)); }
+  function origen(p) { return pantMala(p) ? String(p).replace(/Abril$/, 'Abriil') : p; }
   function valida(l) {
-    var nom = {}; l.forEach(function (x) { nom[x.pantalla] = 1; });
-    l = l.filter(function (x) { return canon(x.pantalla) === x.pantalla || !nom[canon(x.pantalla)]; });
+    l = l.filter(function (x) { return !pantMala(x.pantalla); }).map(function (x) { return canon(x.pantalla) === x.pantalla ? x : Object.assign({}, x, { pantalla: canon(x.pantalla) }); });
     var m = {};
     l.forEach(function (x) {
       if (x.pantalla !== VG && String(x.pantalla).indexOf(' - ') <= 0) return;
@@ -742,7 +744,7 @@ h2{font-size:15px;color:#0b3c6f;margin:16px 0 10px;display:flex;align-items:cent
     pag(0).then(function (rows) {
       var nuevos = 0;
       rows.forEach(function (r) {
-        var P = (r.datos || {}).pozos; if (!P) return; var t = new Date(r.ts).getTime();
+        var P = (r.datos || {}).pozos; if (!P || pantMala(r.pantalla)) return; var t = new Date(r.ts).getTime();
         Object.keys(P).forEach(function (pz) {
           var x = P[pz] || [], e = x[0] || 0, pant = canon(r.pantalla), k = pant + '|' + pz, u = AV.ult[k];
           if (u && u.e !== e && baseVisible(codigoDe(r.pantalla))) { AV.ev.push({ t: t, base: codigoDe(r.pantalla), pant: pant, pozo: pz, de: u.e, a: e, rde: u.raw, ra: x[7] || null, cat: catDe(u.e, e), antes: u.t }); if (AV.listo) nuevos++; }
@@ -845,7 +847,7 @@ h2{font-size:15px;color:#0b3c6f;margin:16px 0 10px;display:flex;align-items:cent
   }
   function pozosMapa() {
     var v = {}, L0 = [];
-    (MP.ub || []).forEach(function (x) { var pant = canon(x.pantalla), k = pant + '|' + x.pozo; if (v[k] || !baseVisible(codigoDe(pant))) return; v[k] = 1;
+    (MP.ub || []).forEach(function (x) { if (pantMala(x.pantalla)) return; var pant = canon(x.pantalla), k = pant + '|' + x.pozo; if (v[k] || !baseVisible(codigoDe(pant))) return; v[k] = 1;
       var u = AV.ult[k] || null; if (u && u.t < AV.desde - 3 * 36e5) u = null;
       L0.push({ k: k, pant: pant, pozo: x.pozo, base: codigoDe(pant), lat: x.lat == null ? null : +x.lat, lon: x.lon == null ? null : +x.lon, u: u, sc: !!u && sinComP(u), es: estM(k, u) }); });
     return L0;
@@ -917,7 +919,7 @@ h2{font-size:15px;color:#0b3c6f;margin:16px 0 10px;display:flex;align-items:cent
     });
   }
 
-  var PROD = 'Producción', PRK = 'vgCelular.prod.v4', PR = { cache: {}, cargando: false, prog: '', mesSel: 0, filtro: 'todos', busca: '', t: 0, abiertas: {} };
+  var PROD = 'Producción', PRK = 'vgCelular.prod.v5', PR = { cache: {}, cargando: false, prog: '', mesSel: 0, filtro: 'todos', busca: '', t: 0, abiertas: {} };
   try { PR.cache = JSON.parse(localStorage.getItem(PRK) || '{}') || {}; } catch (e) { PR.cache = {}; }
   function mesClave(off) { var d = new Date(); d.setDate(1); d.setHours(0, 0, 0, 0); d.setMonth(d.getMonth() - off); return d; }
   function prodGuardar() { try { var c = {}, k0 = ymd(mesClave(0)), k1 = ymd(mesClave(1)); [k0, k1].forEach(function (k) { if (PR.cache[k]) c[k] = PR.cache[k]; }); PR.cache = c; localStorage.setItem(PRK, JSON.stringify(c)); } catch (e) {} }
@@ -931,7 +933,7 @@ h2{font-size:15px;color:#0b3c6f;margin:16px 0 10px;display:flex;align-items:cent
   }
   function integrarProd(M, rows) {
     rows.forEach(function (r) {
-      var t = new Date(r.ts).getTime(), P = r.pozos || (r.datos || {}).pozos; if (!P || t < M.ini || t >= M.fin) return;
+      var t = new Date(r.ts).getTime(), P = r.pozos || (r.datos || {}).pozos; if (!P || pantMala(r.pantalla) || t < M.ini || t >= M.fin) return;
       Object.keys(P).forEach(function (pz) {
         var x = P[pz] || [], pant = canon(r.pantalla), k = pant + '|' + pz;
         var a = M.pz[k] || (M.pz[k] = { pant: pant, pozo: pz, h: 0, he: 0, vol: 0, hq: 0, est: 0, t: null, cur: null, ok: true, conQ: false, ult: null, tt: 0, mt: 0, mal: false });
