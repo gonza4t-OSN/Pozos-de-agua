@@ -165,6 +165,25 @@ h2{font-size:15px;color:#0b3c6f;margin:16px 0 10px;display:flex;align-items:cent
 @media (max-width:700px){.tt{flex-direction:column;gap:0;align-items:flex-start}.tt .sepT{display:none}.tt h1{font-size:15px}.fila .estado{font-size:11px}}
 .tabs .hv{display:none;font-weight:500;margin-left:-5px}
 @media (max-width:700px){.tabs .hv{display:inline}.fila .estado{display:none!important}}
+.fcom{background:#fdeaea;border-radius:8px;padding:8px 9px;margin:8px 0;font-size:12px;color:#9b1c1c}
+.fcom>b{font-size:13px;font-weight:600}
+.cam{display:flex;align-items:center;gap:5px;white-space:nowrap;margin-top:7px}
+.cam span{background:#fff;color:#3b5a78;border-radius:10px;padding:2px 8px}.cam span.mal{background:#d64545;color:#fff;font-weight:600}.cam span.sin{color:#6b7c8d}
+.cam i{flex:1;border-top:2px solid #9ab4cc}.cam i.cor{border-top:2px dashed #d9a5a5}
+.fcom .tit{animation:tit2 1.2s ease-in-out infinite}@keyframes tit2{50%{opacity:.4}}
+.fcard{background:#fff;border-radius:12px;border-left:5px solid #c3ccd6;padding:12px 14px;margin:12px 0;box-shadow:0 1px 4px rgba(11,60,111,.08)}
+.fcard button{font:inherit;border:0;cursor:pointer;color:inherit}
+.fctop{display:flex;width:100%;background:none;align-items:flex-end;justify-content:space-between;padding:0 0 12px;text-align:left}
+.fct span{display:block;font-size:12px;color:#3b5a78}.fct b{font-size:26px;line-height:1.1}.fct b small{font-size:13px}
+.fctop em{font-style:normal;font-size:12px;color:#4a6584;text-align:right;line-height:1.3}
+.fcam{display:flex;align-items:center}.fcam i{flex:1;min-width:8px;max-width:140px;border-top:2px solid #9ab4cc}
+.fps{flex:1 1 92px;max-width:240px;border-radius:10px;padding:8px 4px;text-align:center}
+.fps span{display:block;font-size:11.5px;color:#3b5a78}.fps b{display:block;font-size:22px;line-height:1.2}.fps em{font-style:normal;font-size:11.5px;color:#4a6584}
+.fcam{justify-content:center}.fcn{font-size:11px;color:#5a7590;text-align:center;margin-top:8px}
+.chip[data-fd]{cursor:pointer}
+.lf{background:#fff;border-radius:12px;overflow:hidden;margin-bottom:12px}.lfb{background:#eaf4fb;color:#0b3c6f;font-weight:700;font-size:12px;padding:6px 12px}
+.lfr{display:flex;width:100%;align-items:center;gap:10px;background:#fff;border:0;border-top:1px solid #e8f0f7;padding:9px 12px;text-align:left;font:inherit;color:#0b2e52;cursor:pointer}
+.lfr small{display:block;font-size:11px;color:#4a6584}.lf1{flex:1.2;min-width:0}.lf2{flex:1;min-width:0}.lfr .alx{font-size:12px;color:#b02a2a}.lfr .est{flex:none;font-size:11px}
 </style>
 </head>
 <body>
@@ -200,8 +219,8 @@ h2{font-size:15px;color:#0b3c6f;margin:16px 0 10px;display:flex;align-items:cent
   var MIDEP = 'todos';
   function DEPS() { return MIDEP === 'todos' ? ['oeste', 'norte', 'sur'] : [MIDEP]; }
   function baseVisible(b) { return MIDEP === 'todos' || (DEP_BASES[MIDEP] || []).indexOf(b) >= 0; }
-  var CAMPOS = ['total', 'marcha', 'parados', 'fs', 'caudal', 'presion', 'fgw', 'fnodo'], CI = {}; CAMPOS.forEach(function (c, i) { CI[c] = i; });
-  var NOMC = { marcha: 'Marcha', parados: 'Parados', fs: 'Fuera serv.', fgw: 'Falla gateway', fnodo: 'Falla nodo', caudal: 'Caudal', presion: 'Presión', total: 'Total' };
+  var CAMPOS = ['total', 'marcha', 'parados', 'fs', 'caudal', 'presion', 'fgw', 'fnodo', 'fpme'], CI = {}; CAMPOS.forEach(function (c, i) { CI[c] = i; });
+  var NOMC = { marcha: 'Marcha', parados: 'Parados', fs: 'Fuera serv.', fgw: 'Falla gateway', fnodo: 'Falla nodo', fpme: 'Falla PME', caudal: 'Caudal', presion: 'Presión', total: 'Total' };
   var EST_TX = ['Sin dato', 'En marcha', 'Parado', 'Otro estado'], EST_COL = ['#c3ccd6', '#2bb673', '#e8a317', '#d64545'];
   var OLAS = '<svg class="olas" viewBox="0 0 1440 60" preserveAspectRatio="none"><path d="M0 34 C240 8 480 58 720 32 S1200 6 1440 30 V60 H0Z" fill="#29a9e0" fill-opacity=".35"/><path d="M0 46 C300 26 520 62 860 42 S1260 26 1440 44 V60 H0Z" fill="#fff"/></svg>';
   var VG = 'Vista Global';
@@ -255,6 +274,18 @@ h2{font-size:15px;color:#0b3c6f;margin:16px 0 10px;display:flex;align-items:cent
 
   /* ---------- estado general ---------- */
   var actual = VG, vista = 'vivo', pantallas = [], ultimo = null, errUlt = null, timer = null;
+  /* el número de la columna Alarmas del portal es un código, no una cantidad */
+  var ALM = { 1: 'Gateway', 2: 'Nodo', 3: 'PME' };
+  function txAl(n) { return ALM[n] ? 'Falla Comunicación ' + ALM[n] : 'Alarma ' + n; }
+  function evAl(a, b) { return b ? txAl(b) + (a ? ' (antes: ' + txAl(a) + ')' : '') : 'Se normalizó: ' + txAl(a); }
+  /* camino Gateway - Nodo - PME, marca dónde se corta la comunicación */
+  function camino(n) {
+    if (!ALM[n]) return '<div class="fcom"><b><span class="tit">⚠</span> ' + txAl(n) + '</b></div>';
+    return '<div class="fcom"><b>' + txAl(n) + '</b><div class="cam">' + [1, 2, 3].map(function (i) {
+      return (i > 1 ? '<i' + (i > n ? ' class="cor"' : '') + '></i>' : '') + '<span' + (i === n ? ' class="mal tit"' : i > n ? ' class="sin"' : '') + '>' + (i === n ? '⚠ ' : '') + ALM[i] + '</span>'; }).join('') + '</div></div>';
+  }
+  /* bases sin pozos comunicados: no se recorren, no hace falta avisar que el dato es viejo */
+  var SIN_COM = ['PAN', 'PAO', 'PAMR'];
   function codigoDe(p) { return String(p).split(' - ')[0].trim().toUpperCase(); }
   /* se descartan pantallas mal guardadas sin ' - ' (por ej. "PAME" sola, que salía como un segundo General vacío) */
   function claveP(p) { return String(p).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').replace(/([a-z])\1+/g, '$1').trim(); }
@@ -357,11 +388,13 @@ h2{font-size:15px;color:#0b3c6f;margin:16px 0 10px;display:flex;align-items:cent
     var e = $('estado');
     if (errUlt) { e.innerHTML = '<span class="pt err"></span>' + esc(errUlt); return; }
     if (!ultimo) { var hv0 = document.querySelector('#tabs .hv'); if (hv0) hv0.textContent = ''; e.innerHTML = '<span class="pt viejo"></span>Sin datos de esta pantalla'; return; }
-    var t = new Date(ultimo.ts).getTime(), min = Math.round((Date.now() - t) / 60000), viejo = min >= 3;
-    var hv = document.querySelector('#tabs .hv'); if (hv) hv.textContent = ' · ' + new Date(t).toLocaleTimeString('es-AR', { hour12: false });
+    var t = new Date(ultimo.ts).getTime(), min = Math.round((Date.now() - t) / 60000), viejo = min >= 3, sc = viejo && actual !== VG && SIN_COM.indexOf(codigoDe(actual)) >= 0;
+    var hv = document.querySelector('#tabs .hv'); if (hv) hv.textContent = sc ? '' : ' · ' + new Date(t).toLocaleTimeString('es-AR', { hour12: false });
+    if (sc) { e.innerHTML = '<span class="pt viejo"></span>Sin pozos comunicados'; return; }
     e.innerHTML = '<span class="pt' + (viejo ? ' viejo' : '') + '"></span>' + (viejo ? 'Último dato: ' + hhmm(t, min > 600) + ' (hace ' + hace(min) + ')' : 'En vivo · ' + new Date(t).toLocaleTimeString('es-AR', { hour12: false }));
   }
   function avisoViejo() {
+    if (actual !== VG && SIN_COM.indexOf(codigoDe(actual)) >= 0) return '';
     var min = (Date.now() - new Date(ultimo.ts).getTime()) / 60000; if (min < 30) return ''; /* el cartel recién a los 30 min sin datos */
     var cuando = hhmm(new Date(ultimo.ts).getTime(), min > 600);
     return actual === VG ? '<div class="aviso"><b>Datos no actualizados.</b> La PC del trabajo no envía datos desde las ' + cuando + '. Puede estar apagada o con el portal cerrado.</div>'
@@ -380,6 +413,7 @@ h2{font-size:15px;color:#0b3c6f;margin:16px 0 10px;display:flex;align-items:cent
     return '<div class="dona"><svg viewBox="0 0 100 100" width="100" height="100">' + s + '</svg><div class="c"><div><b>' + pct(x.marcha, x.total || tot) + '</b><span>en marcha</span></div></div></div>';
   }
   /* disponibilidad de comunicación: del total de pozos, cuántos no tienen falla */
+  function sinCom(x) { return (x.fgw || 0) + (x.fnodo || 0) + (x.fpme || 0); }
   function dispN(tot, f) { if (!tot) return null; return Math.max(0, Math.min(100, (tot - (f || 0)) * 100 / tot)); }
   function fP(v) { return v == null ? '–' : (v >= 99.95 ? '100' : v < 0.05 ? '0' : v.toFixed(1).replace('.', ',')) + '%'; }
   /* disponibilidad por tiempo para Vista Global, departamentos y bases:
@@ -392,9 +426,9 @@ h2{font-size:15px;color:#0b3c6f;margin:16px 0 10px;display:flex;align-items:cent
       var t = new Date(r.ts).getTime(), D = r.datos || {}; if (!d.ini) d.ini = t;
       gruposDe(D).forEach(function (k) {
         var x = D[k]; if (!x || x.total == null) return;
-        var a = d.g[k] || (d.g[k] = { T: 0, G: 0, N: 0, t: null, tot: 0, fg: 0, fn: 0 });
-        if (a.t != null && t - a.t > 0 && t - a.t <= MAXGAP_A) { var dt = t - a.t; a.T += a.tot * dt; a.G += a.fg * dt; a.N += a.fn * dt; }
-        a.t = t; a.tot = x.total || 0; a.fg = x.fgw || 0; a.fn = x.fnodo || 0;
+        var a = d.g[k] || (d.g[k] = { T: 0, G: 0, N: 0, P: 0, TP: 0, fp: null, t: null, tot: 0, fg: 0, fn: 0 });
+        if (a.t != null && t - a.t > 0 && t - a.t <= MAXGAP_A) { var dt = t - a.t; a.T += a.tot * dt; a.G += a.fg * dt; a.N += a.fn * dt; if (a.fp != null) { a.P = (a.P || 0) + a.fp * dt; a.TP = (a.TP || 0) + a.tot * dt; } }
+        a.fp = x.fpme == null ? null : x.fpme; a.t = t; a.tot = x.total || 0; a.fg = x.fgw || 0; a.fn = x.fnodo || 0;
       });
       if (t > d.desde) d.desde = t;
     });
@@ -408,21 +442,21 @@ h2{font-size:15px;color:#0b3c6f;margin:16px 0 10px;display:flex;align-items:cent
       .catch(function () { aggCarga[pant].on = false; });
   }
   function calcAgg(d, keys, hasta) {
-    if (!d) return null; var T = 0, G = 0, N = 0;
+    if (!d) return null; var T = 0, G = 0, N = 0, P = 0, TP = 0;
     Object.keys(d.g).forEach(function (k) {
-      if (keys && keys.indexOf(k) < 0) return; var a = d.g[k]; T += a.T; G += a.G; N += a.N;
-      if (hasta && a.t != null && hasta - a.t > 0 && hasta - a.t <= MAXGAP_A) { var dt = hasta - a.t; T += a.tot * dt; G += a.fg * dt; N += a.fn * dt; }
+      if (keys && keys.indexOf(k) < 0) return; var a = d.g[k]; T += a.T; G += a.G; N += a.N; P += a.P || 0; TP += a.TP || 0;
+      if (hasta && a.t != null && hasta - a.t > 0 && hasta - a.t <= MAXGAP_A) { var dt = hasta - a.t; T += a.tot * dt; G += a.fg * dt; N += a.fn * dt; if (a.fp != null) { P += a.fp * dt; TP += a.tot * dt; } }
     });
     if (!T) return null;
-    return { gw: (T - G) * 100 / T, nodo: (T - N) * 100 / T, com: Math.max(0, T - G - N) * 100 / T, ini: d.ini };
+    return { gw: (T - G) * 100 / T, nodo: (T - N) * 100 / T, pme: TP ? (TP - P) * 100 / TP : null, com: Math.max(0, T - G - N - P) * 100 / T, ini: d.ini };
   }
   function aggDe(pant, keys) { return calcAgg(AGG[pant], keys, Date.now()); }
   function chipComD(d, x) {
-    var ahora = x && x.total != null ? ' <em>(ahora ' + f1((x.fgw || 0) + (x.fnodo || 0)) + ' de ' + f1(x.total) + ' sin com.)</em>' : '';
+    var ahora = x && x.total != null ? ' <em>(ahora ' + f1(sinCom(x)) + ' de ' + f1(x.total) + ' sin com.)</em>' : '';
     if (!d) return '<div class="dcom"><span>Disponibilidad de comunicación' + ahora + '</span><b style="color:#6b829a">calculando…</b></div>';
     return '<div class="dcom"><span>Disponibilidad de comunicación' + ahora + '</span><b style="color:' + colDisp(d.com) + '">' + fP(d.com) + '</b><div class="dspb"><i style="width:' + Math.max(1, d.com) + '%;background:' + colDisp(d.com) + '"></i></div></div>';
   }
-  function chipCom(x) { var d = dispN(x.total, (x.fgw || 0) + (x.fnodo || 0)); return d == null ? '' : '<div class="dcom"><span>Disponibilidad de comunicación</span><b style="color:' + colDisp(d) + '">' + fP(d) + '</b><div class="dspb"><i style="width:' + Math.max(1, d) + '%;background:' + colDisp(d) + '"></i></div></div>'; }
+  function chipCom(x) { var d = dispN(x.total, sinCom(x)); return d == null ? '' : '<div class="dcom"><span>Disponibilidad de comunicación</span><b style="color:' + colDisp(d) + '">' + fP(d) + '</b><div class="dspb"><i style="width:' + Math.max(1, d) + '%;background:' + colDisp(d) + '"></i></div></div>'; }
   function tarjeta(nom, sub, color, x, dAgg) {
     var tot = x.total;
     return '<div class="d"><div class="cab" style="background:linear-gradient(100deg,' + color + ',' + color + 'cc)"><h3>' + esc(nom) + '</h3><small>' + (sub ? esc(sub) + ' · ' : '') + f1(tot) + ' pozos</small>' + OLAS + '</div>' +
@@ -431,7 +465,7 @@ h2{font-size:15px;color:#0b3c6f;margin:16px 0 10px;display:flex;align-items:cent
       '<div class="li"><i style="background:' + COL.parados + '"></i>Parados<b>' + f1(x.parados) + '</b><em>' + pct(x.parados, tot) + '</em></div>' +
       '<div class="li"><i style="background:' + COL.fs + '"></i>Fuera de serv.<b>' + f1(x.fs) + '</b><em>' + pct(x.fs, tot) + '</em></div></div></div>' +
       '<div class="mini"><div class="m"><span>Caudal total</span><b>' + f1(x.caudal) + '<small>m³/h</small></b></div><div class="m"><span>Presión prom.</span><b>' + f1(x.presion, 1) + '<small>mca</small></b></div></div>' +
-      '<div class="fal"><span class="chip' + (x.fgw ? ' mal' : '') + '">Falla gateway: ' + f1(x.fgw) + '</span><span class="chip' + (x.fnodo ? ' mal' : '') + '">Falla nodo: ' + f1(x.fnodo) + '</span></div>' + chipComD(dAgg, x) + '</div></div>';
+      '<div class="fal"><span class="chip' + (x.fgw ? ' mal' : '') + '" data-fd="1">Falla gateway: ' + f1(x.fgw) + '</span><span class="chip' + (x.fnodo ? ' mal' : '') + '" data-fd="2">Falla nodo: ' + f1(x.fnodo) + '</span>' + (x.fpme == null ? '' : '<span class="chip' + (x.fpme ? ' mal' : '') + '" data-fd="3">Falla PME: ' + f1(x.fpme) + '</span>') + '</div>' + chipComD(dAgg, x) + '</div></div>';
   }
   function gruposDe(datos) { return Object.keys(datos || {}).filter(function (k) { return k !== '_n' && k !== 'global' && k !== 'pozos'; }); }
   function nombreGrupo(datos, k) { return INFO[k] ? INFO[k].nom : (datos && datos._n && datos._n[k]) || bonito(k); }
@@ -439,9 +473,10 @@ h2{font-size:15px;color:#0b3c6f;margin:16px 0 10px;display:flex;align-items:cent
     if (!ultimo) { $('app').innerHTML = '<div class="vacio">' + (actual === VG ? 'Todavía no hay datos. La PC del trabajo tiene que tener el portal abierto con Mi vista activo y el envío a Supabase conectado.' : 'Todavía no hay datos de esta pantalla. Se cargan cuando se abre en la PC del trabajo con Mi vista activo.') + '</div>'; return; }
     var D = ultimo.datos || {}, tipo = tipoDe(D);
     if (tipo === 'tabla') return pintarTabla(D);
+    completarPme(D, tipo);
     var grupos = tipo === 'vg' ? DEPS().filter(function (k) { return D[k]; }) : gruposDe(D), g = tipo === 'vg' ? (MIDEP === 'todos' ? D.global : D[MIDEP]) : null;
     if (!g || g.total == null) { g = { total: 0, marcha: 0, parados: 0, fs: 0, caudal: 0, fgw: 0, fnodo: 0 }; var ps = 0, np = 0; grupos.forEach(function (k) { var x = D[k] || {}; for (var c in g) g[c] += x[c] || 0; if (x.presion != null) { ps += x.presion; np++; } }); g.presion = np ? ps / np : null; }
-    var vgc = tipo === 'vg', pA = actual;
+    var vgc = tipo === 'vg', pA = actual; g.fpme = null; grupos.forEach(function (k) { var x = D[k] || {}; if (x.fpme != null) g.fpme = (g.fpme || 0) + x.fpme; });
     cargarAgg(pA, function () { if (actual === pA && vista === 'vivo') pintarVivo(); });
     var aT = aggDe(pA, actual === VG && MIDEP !== 'todos' ? [MIDEP] : null);
     function k2(m, html) { return vgc ? html.replace('<div class="k">', '<div class="k clic" data-m="' + m + '">') : html; }
@@ -453,20 +488,21 @@ h2{font-size:15px;color:#0b3c6f;margin:16px 0 10px;display:flex;align-items:cent
       k2('caudal', kpi(ICO.caudal, '#e3f4fc', '#0f7fb5', 'Caudal', f1(g.caudal), 'm³/h', vgc ? 'Ver historial ›' : '')) +
       k2('presion', kpi(ICO.presion, '#e3f0fb', '#1565c0', 'Presión', f1(g.presion, 1), 'mca', vgc ? 'Ver historial ›' : '')) + '</div>' +
       (function () {
-        var fc = (g.fgw || 0) + (g.fnodo || 0), dG = aT ? 100 - aT.gw : null, dN = aT ? 100 - aT.nodo : null, dC = aT ? aT.com : null;
-        function al(cl, tt, n, d, extra, mm) { var cf = mm === 'dcom' ? colDisp : colFalla; return '<div class="al ' + cl + (vgc ? ' clic" data-m="' + mm : '') + '" style="border-left-color:' + (d == null ? '#c3ccd6' : cf(d)) + '"><span class="alt">' + tt + '</span><b style="color:' + (d == null ? '#6b829a' : cf(d)) + '">' + (d == null ? '<small>calculando…</small>' : fP(d)) + '</b><em>Ahora: ' + extra + (vgc ? ' · historial ›' : '') + '</em></div>'; }
-        return '<div class="alertas">' +
-          al('', 'Falla gateway', g.fgw, dG, f1(g.fgw) + ' de ' + f1(g.total) + ' pozos', 'dgw') +
-          al('', 'Falla nodo', g.fnodo, dN, f1(g.fnodo) + ' de ' + f1(g.total) + ' pozos', 'dnodo') +
-          al('tot', 'Disponibilidad de comunicación', fc, dC, f1(fc) + ' de ' + f1(g.total) + ' sin comunicación', 'dcom') + '</div>' +
-          (aT ? '<div class="hnota" style="margin:-4px 0 10px">Porcentajes por tiempo desde el ' + hhmm(aT.ini, true) + ': en las fallas, % de pozos con esa falla (0% = sin falla); en comunicación, % de pozos comunicados.</div>' : '');
+        var fc = sinCom(g), dC = aT ? aT.com : null, cC = dC == null ? '#6b829a' : colDisp(dC);
+        function paso(tt, n, d, m) { var c = d == null ? '#6b829a' : colFalla(d), bg = d == null ? '#eef3f8' : d <= 5 ? '#e6f6ed' : d <= 20 ? '#fdf1d8' : '#fdeaea';
+          return '<button class="fps" data-f="' + m + '" style="background:' + bg + '"><span>' + tt + '</span><b style="color:' + c + '">' + (n == null ? '–' : f1(n)) + '</b><em>' + (d == null ? (aT ? 'ahora' : 'calculando…') : fP(d)) + '</em></button>'; }
+        return '<div class="fcard" style="border-left-color:' + cC + '"><button class="fctop" data-f="dcom"><span class="fct"><span>Disponibilidad de comunicación</span><b style="color:' + cC + '">' + (dC == null ? '<small>calculando…</small>' : fP(dC)) + '</b></span><em>' + f1(fc) + ' de ' + f1(g.total) + ' pozos<br>sin comunicación ›</em></button>' +
+          '<div class="fcam">' + paso('Falla gateway', g.fgw, aT ? 100 - aT.gw : null, 'dgw') + '<i></i>' + paso('Falla nodo', g.fnodo, aT ? 100 - aT.nodo : null, 'dnodo') + '<i></i>' + paso('Falla PME', g.fpme, aT && aT.pme != null ? 100 - aT.pme : null, 'dpme') + '</div><div class="fcn">Tocá una falla para ver sus pozos</div></div>' +
+          (aT ? '<div class="hnota" style="margin:-4px 0 10px">El número grande de cada falla son los pozos de ahora. Los porcentajes son por tiempo desde el ' + hhmm(aT.ini, true) + (aT.pme == null ? '' : ' (PME: desde que se empezó a registrar)') + '; 0% = sin falla.</div>' : '');
       })() +
       '<h2>' + (tipo === 'vg' ? 'Departamentos' : 'Detalle') + '</h2><div class="deps">' +
       grupos.map(function (k, i) { return tipo === 'vg' ? tarjeta(INFO[k].nom, INFO[k].sub, INFO[k].c, D[k], aggDe(pA, [k])).replace('<div class="d">', '<div class="d clic" data-dep="' + k + '">').replace('</small>', ' · ver bases ›</small>') : tarjeta(nombreGrupo(D, k), '', CARD[i % 4], D[k] || {}, aggDe(pA, [k])); }).join('') + '</div>';
     $('app').innerHTML = h;
+    Array.prototype.forEach.call(document.querySelectorAll('[data-f]'), function (x) { x.onclick = function () { var m = x.getAttribute('data-f'); if (vgc) abrirMetrica(m); else abrirFallas(TIPOF[m], null, codigoDe(pA), pA); }; });
     if (vgc) {
       Array.prototype.forEach.call(document.querySelectorAll('[data-m]'), function (x) { x.onclick = function () { abrirMetrica(x.getAttribute('data-m')); }; });
-      Array.prototype.forEach.call(document.querySelectorAll('[data-dep]'), function (x) { x.onclick = function () { abrirDepto(x.getAttribute('data-dep')); }; });
+      Array.prototype.forEach.call(document.querySelectorAll('[data-dep]'), function (x) { x.onclick = function () { abrirDepto(x.getAttribute('data-dep')); };
+        Array.prototype.forEach.call(x.querySelectorAll('[data-fd]'), function (y) { y.onclick = function (ev) { ev.stopPropagation(); var k = x.getAttribute('data-dep'); abrirFallas(+y.getAttribute('data-fd'), [k], null, INFO[k].nom); }; }); });
     }
   }
 
@@ -481,10 +517,11 @@ h2{font-size:15px;color:#0b3c6f;margin:16px 0 10px;display:flex;align-items:cent
     presion: { t: 'Presión promedio', u: 'mca', dec: 1, col: '#1565c0' },
     dcom: { t: 'Disponibilidad de comunicación', u: '%', dec: 1, col: '#1565c0', bueno: 1 },
     dgw: { t: 'Falla gateway · % de pozos', u: '%', dec: 1, col: '#d64545', bueno: -1 },
-    dnodo: { t: 'Falla nodo · % de pozos', u: '%', dec: 1, col: '#d64545', bueno: -1 }
+    dnodo: { t: 'Falla nodo · % de pozos', u: '%', dec: 1, col: '#d64545', bueno: -1 },
+    dpme: { t: 'Falla PME · % de pozos', u: '%', dec: 1, col: '#d64545', bueno: -1 }
   };
   /* valores calculados: disponibilidad (% de pozos sin falla) a partir del total y las fallas guardadas */
-  var DERIV = { dcom: function (x) { return dispN(x.total, (x.fgw || 0) + (x.fnodo || 0)); }, dgw: function (x) { var d = dispN(x.total, x.fgw); return d == null ? null : 100 - d; }, dnodo: function (x) { var d = dispN(x.total, x.fnodo); return d == null ? null : 100 - d; } };
+  var DERIV = { dcom: function (x) { return dispN(x.total, sinCom(x)); }, dgw: function (x) { var d = dispN(x.total, x.fgw); return d == null ? null : 100 - d; }, dnodo: function (x) { var d = dispN(x.total, x.fnodo); return d == null ? null : 100 - d; }, dpme: function (x) { var d = x.fpme == null ? null : dispN(x.total, x.fpme); return d == null ? null : 100 - d; } };
   function colFalla(p) { return p <= 5 ? '#1f8a55' : p <= 20 ? '#c27c00' : '#c0392b'; }
   function valDe(x, m) { if (!x) return null; if (DERIV[m]) return x.total == null ? null : DERIV[m](x); return x[m] == null ? null : x[m]; }
   var hoja = { m: null, horas: 6 };
@@ -499,16 +536,61 @@ h2{font-size:15px;color:#0b3c6f;margin:16px 0 10px;display:flex;align-items:cent
     if (DERIV[c]) {
       var G = MIDEP === 'todos' ? (datos || {}).global : null, t = { total: 0, fgw: 0, fnodo: 0 }, hay = false;
       if (G && G.total != null) return DERIV[c](G);
-      DEPS().forEach(function (k) { var x = (datos || {})[k]; if (x && x.total != null) { hay = true; t.total += x.total; t.fgw += x.fgw || 0; t.fnodo += x.fnodo || 0; } });
+      DEPS().forEach(function (k) { var x = (datos || {})[k]; if (x && x.total != null) { hay = true; t.total += x.total; t.fgw += x.fgw || 0; t.fnodo += x.fnodo || 0; if (x.fpme != null) t.fpme = (t.fpme || 0) + x.fpme; } });
       return hay ? DERIV[c](t) : null;
     }
     var g = MIDEP === 'todos' ? (datos || {}).global : (datos || {})[MIDEP]; if (g && g[c] != null) return g[c];
     var s = 0, n = 0; DEPS().forEach(function (k) { var x = (datos || {})[k]; if (x && x[c] != null) { s += x[c]; n++; } });
     return n ? (c === 'presion' ? s / n : s) : null;
   }
+  /* ---------- lista de pozos con falla de comunicación (tipo: 1 gateway, 2 nodo, 3 PME, 0 todas) ---------- */
+  var TIPOF = { dgw: 1, dnodo: 2, dpme: 3, dcom: 0 }, CAMF = { 1: 'fgw', 2: 'fnodo', 3: 'fpme' }, listaF = null;
+  function pozosFalla(tipo, deps, base, grupo) {
+    var L = [], lim = AV.desde - 3 * 36e5;
+    Object.keys(AV.ult).forEach(function (k) {
+      var u = AV.ult[k], i = k.lastIndexOf('|'), pant = k.slice(0, i), b = codigoDe(pant);
+      if (!u.al || (tipo && u.al !== tipo) || u.t < lim || !baseVisible(b)) return;
+      if (base ? b !== base : !deps.some(function (d) { return (DEP_BASES[d] || []).indexOf(b) >= 0; })) return;
+      if (grupo && (/bater/i.test(pant) ? 'bat' : 'red') !== grupo) return;
+      L.push({ pant: pant, pozo: k.slice(i + 1), base: b, u: u });
+    });
+    return L.sort(function (a, b) { return BASES.indexOf(a.base) - BASES.indexOf(b.base) || a.u.al - b.u.al || a.pozo.localeCompare(b.pozo, 'es', { numeric: true }); });
+  }
+  function grupoDe(k, D) { var n = k + ' ' + nombreGrupo(D, k); return /bater/i.test(n) ? 'bat' : /red/i.test(n) ? 'red' : null; }
+  /* mientras Mi vista no mande la cantidad de PME, se cuenta con el último dato de cada pozo */
+  function completarPme(D, tipo) {
+    if (!AV.listo) return; var tot = 0;
+    (tipo === 'vg' ? ['norte', 'oeste', 'sur'] : gruposDe(D)).forEach(function (k) {
+      var x = D[k]; if (!x) return;
+      if (x.fpme == null || x._f) { x._f = true; x.fpme = tipo === 'vg' ? pozosFalla(3, [k], null).length : pozosFalla(3, null, codigoDe(actual), grupoDe(k, D)).length; }
+      tot += x.fpme;
+    });
+    if (tipo === 'vg' && D.global && (D.global.fpme == null || D.global._f)) { D.global._f = true; D.global.fpme = tot; }
+  }
+  function ponerLista(tipo, deps, base) {
+    listaF = { tipo: tipo, deps: deps, base: base }; var c = $('hCont'); if (!c) return;
+    var d = document.createElement('div'); d.id = 'listaF'; c.insertBefore(d, c.firstChild); pintarLista();
+  }
+  function pintarLista() {
+    var c = $('listaF'); if (!c || !listaF) return;
+    if (!AV.listo) { c.innerHTML = '<div class="vacio">Cargando los pozos…</div>'; return; }
+    var tipo = listaF.tipo, L = pozosFalla(tipo, listaF.deps, listaF.base), D = (ultimo && ultimo.datos) || {}, n = null, h, ub = '';
+    if (tipo !== 3) (listaF.base ? gruposDe(D) : listaF.deps).forEach(function (k) { var x = D[k]; if (x && x.total != null) n = (n || 0) + (tipo ? x[CAMF[tipo]] || 0 : sinCom(x)); });
+    h = '<h2>Pozos con ' + (tipo ? 'falla ' + ALM[tipo] : 'falla de comunicación') + ' ahora · ' + L.length + '</h2>';
+    if (!L.length) h += '<div class="vacio">' + (n ? 'Todavía no hay pozos identificados con esta falla.' : 'Ningún pozo tiene esta falla en este momento.') + '</div>';
+    else h += '<div class="lf">' + L.map(function (x) {
+      var t = x.base === ub ? '' : '<div class="lfb">' + esc(x.base) + ' · ' + L.filter(function (y) { return y.base === x.base; }).length + '</div>'; ub = x.base; var ec = EST_COL[x.u.e];
+      return t + '<button class="lfr" data-lf="' + esc(x.pant) + '|' + esc(x.pozo) + '"><span class="lf1"><b>' + esc(x.pozo) + '</b><small>' + esc(x.pant.split(' - ').slice(2).join(' - ')) + '</small></span><span class="lf2"><b class="alx">' + txAl(x.u.al).replace('Comunicación ', '') + '</b><small>' + (x.u.dk ? 'desde las ' + hhmm(x.u.da, Date.now() - x.u.da > 72e6) : 'desde antes de las ' + hhmm(x.u.da, Date.now() - x.u.da > 72e6)) + '</small></span><span class="est" style="background:' + ec + '22;color:' + (x.u.e === 2 ? '#8a5a00' : ec) + '">' + esc(txE(x.u.e, x.u.raw)) + '</span></button>';
+    }).join('') + '</div>';
+    if (n != null && n !== L.length) h += '<div class="hnota">El portal informa ' + f1(n) + ' y en la lista hay ' + L.length + '. La lista sale de las pantallas de cada base, que se actualizan cuando pasa el recorrido; no incluye las bases que no se recorren (' + SIN_COM.join(', ') + ').</div>';
+    c.innerHTML = h;
+    Array.prototype.forEach.call(c.querySelectorAll('[data-lf]'), function (b) { b.onclick = function () { var pp = b.getAttribute('data-lf').split('|'); cerrarHoja(); if (pp[0] !== actual) irA(pp[0]); setTimeout(function () { abrirPozo(pp[1]); }, 400); }; });
+  }
+  function abrirFallas(tipo, deps, base, tit) { hoja.m = null; abrirHoja((tipo ? 'Falla ' + ALM[tipo] : 'Sin comunicación') + ' · ' + tit, ''); ponerLista(tipo, deps, base); }
   function abrirMetrica(m) {
     hoja.m = m; var M = MET[m];
     abrirHoja(M.t, '<div class="chips" id="hjChips">' + [[1, '1 h'], [6, '6 h'], [12, '12 h'], [24, '24 h'], [168, '7 días']].map(function (c) { return '<button class="ch' + (hoja.horas === c[0] ? ' on' : '') + '" data-hh="' + c[0] + '">' + c[1] + '</button>'; }).join('') + '</div><div id="hjCuerpo"><div class="vacio">Cargando…</div></div>');
+    if (TIPOF[m] != null) ponerLista(TIPOF[m], DEPS(), null);
     Array.prototype.forEach.call(document.querySelectorAll('[data-hh]'), function (b) { b.onclick = function () { hoja.horas = +b.getAttribute('data-hh'); abrirMetrica(m); }; });
     var hasta = Date.now(), desde = hasta - hoja.horas * 36e5;
     rango(VG, desde, hasta).then(function (rows) { if (hoja.m !== m || !$('hjCuerpo')) return; cuerpoMetrica(m, rows, desde, hasta); })
@@ -545,11 +627,11 @@ h2{font-size:15px;color:#0b3c6f;margin:16px 0 10px;display:flex;align-items:cent
         return '<div class="rs"><span><i style="background:' + LDEP[k] + '"></i>' + INFO[k].nom + '</span><b>' + f1(b, M.dec) + ' <small>' + M.u + '</small></b><em class="' + cl + '">' + (d == null ? '' : d === 0 ? 'sin cambio' : (d > 0 ? '▲ +' : '▼ ') + f1(d, M.dec) + ' en el período') + '</em></div>';
       }).join('') + '</div>';
       if (DERIV[m]) {
-        var dP = { desde: 0, ini: 0, g: {} }; integrar(dP, rows); var cP = calcAgg(dP, null, null), esF = m !== 'dcom', vP = cP ? (m === 'dgw' ? 100 - cP.gw : m === 'dnodo' ? 100 - cP.nodo : cP.com) : null, cfP = esF ? colFalla : colDisp;
-        if (cP) h = h.replace(nota, nota + '<div class="dsp g"><span>' + (esF ? 'Falla en el período (por tiempo)' : 'Disponibilidad en el período (por tiempo)') + '</span><b style="color:' + cfP(vP) + '">' + fP(vP) + '</b><div class="dspb"><i style="width:' + Math.max(1, vP) + '%;background:' + cfP(vP) + '"></i></div><small>' + (esF ? '% de pozos con esa falla' : 'Pozos sin falla sobre el total') + ', ponderado por el tiempo. Los gráficos muestran el valor de cada momento.</small></div>');
-        var cs = m === 'dgw' ? ['fgw'] : m === 'dnodo' ? ['fnodo'] : ['fgw', 'fnodo'], NM = { fgw: 'Falla gateway', fnodo: 'Falla nodo' };
+        var dP = { desde: 0, ini: 0, g: {} }; integrar(dP, rows); var cP = calcAgg(dP, null, null), esF = m !== 'dcom', vP = cP ? (m === 'dgw' ? 100 - cP.gw : m === 'dnodo' ? 100 - cP.nodo : m === 'dpme' ? (cP.pme == null ? null : 100 - cP.pme) : cP.com) : null, cfP = esF ? colFalla : colDisp;
+        if (cP && vP != null) h = h.replace(nota, nota + '<div class="dsp g"><span>' + (esF ? 'Falla en el período (por tiempo)' : 'Disponibilidad en el período (por tiempo)') + '</span><b style="color:' + cfP(vP) + '">' + fP(vP) + '</b><div class="dspb"><i style="width:' + Math.max(1, vP) + '%;background:' + cfP(vP) + '"></i></div><small>' + (esF ? '% de pozos con esa falla' : 'Pozos sin falla sobre el total') + ', ponderado por el tiempo. Los gráficos muestran el valor de cada momento.</small></div>');
+        var cs = m === 'dgw' ? ['fgw'] : m === 'dnodo' ? ['fnodo'] : m === 'dpme' ? ['fpme'] : ['fgw', 'fnodo', 'fpme'], NM = { fgw: 'Falla gateway', fnodo: 'Falla nodo', fpme: 'Falla PME' };
         var sF = rows.map(function (r) { var t = new Date(r.ts).getTime(), n = 0, hay = false; cs.forEach(function (c) { var v2 = valGlobal(r.datos, c); if (v2 != null) { n += v2; hay = true; } }); return [t, hay ? n : null]; });
-        h += '<h2>Pozos sin comunicación</h2>' + resumen(sF, 0, 'pozos') + grafico([{ nom: 'Total', col: '#d64545', pts: sF }], 'Pozos con ' + (cs.length > 1 ? 'falla gateway o nodo' : NM[cs[0]].toLowerCase()), 'pozos', desde, hasta, 0, true);
+        h += '<h2>' + (cs.length > 1 ? 'Pozos sin comunicación' : 'Cantidad de pozos') + '</h2>' + resumen(sF, 0, 'pozos') + grafico([{ nom: 'Total', col: '#d64545', pts: sF }], 'Pozos con ' + (cs.length > 1 ? 'falla de comunicación' : NM[cs[0]].replace('Falla', 'falla')), 'pozos', desde, hasta, 0, true);
         var evc = [];
         for (var jj = 1; jj < rows.length; jj++) {
           var pp = rows[jj - 1], qq = rows[jj], tqq = new Date(qq.ts).getTime();
@@ -590,7 +672,7 @@ h2{font-size:15px;color:#0b3c6f;margin:16px 0 10px;display:flex;align-items:cent
       function pts(i) { return rows.map(function (o) { return [new Date(o.ts).getTime(), v(o, i)]; }); }
       var ult = rows[rows.length - 1], e = v(ult, 0) || 0, al = v(ult, 4) || 0;
       cargarDisp(pant, function () { var el = document.getElementById('dspHoja'); if (el && hojaPz.pz === pz) el.innerHTML = barraDisp(dispDe(pant, pz), true); });
-      var h = nota + '<div id="dspHoja">' + barraDisp(dispDe(pant, pz), true) + '</div><div class="rss"><div class="rs"><span>Estado actual</span><b style="color:' + EST_COL[e] + '">' + esc(txE(e, v(ult, 7))) + '</b><em>' + hhmm(new Date(ult.ts).getTime(), true) + '</em></div><div class="rs"><span>Alarmas</span><b style="color:' + (al ? '#c0392b' : '#0b3c6f') + '">' + f1(al) + '</b></div></div>';
+      var h = nota + '<div id="dspHoja">' + barraDisp(dispDe(pant, pz), true) + '</div><div class="rss"><div class="rs"><span>Estado actual</span><b style="color:' + EST_COL[e] + '">' + esc(txE(e, v(ult, 7))) + '</b><em>' + hhmm(new Date(ult.ts).getTime(), true) + '</em></div><div class="rs"><span>Alarma</span><b style="color:' + (al ? '#c0392b' : '#0b3c6f') + ';font-size:16px">' + (al ? txAl(al) : 'Sin alarmas') + '</b></div></div>';
       var tMarcha = 0, tTot = 0;
       for (var j = 0; j < rows.length; j++) { var t0 = new Date(rows[j].ts).getTime(), t1 = j + 1 < rows.length ? new Date(rows[j + 1].ts).getTime() : Math.min(hasta, Date.now()); if (t1 - t0 > GAPH) t1 = t0 + 2 * 60000; tTot += t1 - t0; if (v(rows[j], 0) === 1) tMarcha += t1 - t0; }
       if (tTot) h += '<div class="hnota">En marcha el <b>' + Math.round(tMarcha * 100 / tTot) + '%</b> del tiempo registrado en el período.</div>';
@@ -605,7 +687,7 @@ h2{font-size:15px;color:#0b3c6f;margin:16px 0 10px;display:flex;align-items:cent
         var a = v(base[k - 1], 0), b = v(base[k], 0), aa = v(base[k - 1], 4), bb = v(base[k], 4), tq = new Date(base[k].ts).getTime();
         if (tq - new Date(base[k - 1].ts).getTime() > GAPH) ev.push({ t: tq, gap: 'Sin registro entre ' + hhmm(new Date(base[k - 1].ts).getTime(), true) + ' y ' + hhmm(tq, true) });
         if (a != null && b != null && a !== b) ev.push({ t: tq, cat: catDe(a, b), txt: flecha(a, b, v(base[k - 1], 7), v(base[k], 7)), mal: b !== 1 });
-        if (aa != null && bb != null && aa !== bb) ev.push({ t: tq, cat: 'alarma', txt: 'Alarmas ' + aa + ' → ' + bb, mal: bb > aa });
+        if (aa != null && bb != null && aa !== bb) ev.push({ t: tq, cat: 'alarma', txt: evAl(aa, bb), mal: bb > 0 });
       }
       ev.reverse();
       h += '<h2>Cambios</h2>' + listaCats(ev, hasta - desde > 864e5, function () { return ''; });
@@ -650,12 +732,13 @@ h2{font-size:15px;color:#0b3c6f;margin:16px 0 10px;display:flex;align-items:cent
         Object.keys(P).forEach(function (pz) {
           var x = P[pz] || [], e = x[0] || 0, pant = canon(r.pantalla), k = pant + '|' + pz, u = AV.ult[k];
           if (u && u.e !== e && baseVisible(codigoDe(r.pantalla))) { AV.ev.push({ t: t, base: codigoDe(r.pantalla), pant: pant, pozo: pz, de: u.e, a: e, rde: u.raw, ra: x[7] || null, cat: catDe(u.e, e), antes: u.t }); if (AV.listo) nuevos++; }
-          AV.ult[k] = { e: e, t: t, raw: x[7] || null };
+          var al = x[4] || 0, ig = u && u.al === al; AV.ult[k] = { e: e, t: t, raw: x[7] || null, al: al, da: ig ? u.da : t, dk: ig ? u.dk : !!u };
         });
         if (t > AV.desde) AV.desde = t;
       });
       var lim = Date.now() - 24 * 36e5; AV.ev = AV.ev.filter(function (e) { return e.t >= lim; });
-      AV.listo = true; AV.cargando = false; pintarNav();
+      var prim = !AV.listo; AV.listo = true; AV.cargando = false; pintarNav(); pintarLista();
+      if (prim && vista === 'vivo' && ultimo && actual !== PROD && tipoDe(ultimo.datos) !== 'tabla') pintarVivo();
       var cb = actual === VG ? null : codigoDe(actual);
       if (cb && (AV.mostrado !== cb || nuevos)) mostrarAviso(cb, nuevos > 0);
       if (vista === 'vivo' && ultimo && tipoDe(ultimo.datos) === 'tabla') pintarVivo();
@@ -857,7 +940,7 @@ h2{font-size:15px;color:#0b3c6f;margin:16px 0 10px;display:flex;align-items:cent
       var ec = EST_COL[f.e], cr = cambioReciente(actual, f.pozo);
       return '<div class="pz clic' + (f.al ? ' conal' : '') + (cr ? ' cambio ' + (cr.cat === 'com' ? 'acom' : f.e === 1 ? 'aok' : 'amal') : '') + '" data-pz="' + esc(f.pozo) + '" style="border-top-color:' + ec + '">' +
         (cr ? '<div class="pzc">🔔 Cambió ' + hhmm(cr.t) + ': ' + flecha(cr.de, cr.a, cr.rde, cr.ra) + '</div>' : '') +
-        '<div class="pzh"><b>' + esc(f.pozo) + '</b><span class="est" style="background:' + ec + '22;color:' + (f.e === 2 ? '#8a5a00' : ec) + '">' + esc(txE(f.e, f.raw)) + '</span>' + (f.al ? '<span class="alb tit">⚠ ' + f.al + (f.al === 1 ? ' alarma' : ' alarmas') + '</span>' : '') + '</div>' + barraDisp(dispDe(actual, f.pozo)) +
+        '<div class="pzh"><b>' + esc(f.pozo) + '</b><span class="est" style="background:' + ec + '22;color:' + (f.e === 2 ? '#8a5a00' : ec) + '">' + esc(txE(f.e, f.raw)) + '</span>' + '</div>' + (f.al ? camino(f.al) : '') + barraDisp(dispDe(actual, f.pozo)) +
         '<div class="tms">' + met('Presión', f.presion, 'mca', 2) + met('Caudal', f.caudal, 'm³/h') + met('Cloro', f.cloro, 'l') + '</div>' +
         '<div class="tms dos">' + met('Tensión prom.', f.tension, 'V') + met('Corriente prom.', f.corriente, 'A', 1) + '</div><div class="pzv">Ver historial ›</div></div>';
     }).join('');
@@ -899,14 +982,14 @@ h2{font-size:15px;color:#0b3c6f;margin:16px 0 10px;display:flex;align-items:cent
     sel.innerHTML = '<option value="todos">Todos</option>' + grupos.map(function (k) { return '<option value="' + k + '">' + esc(nom[k]) + '</option>'; }).join(''); sel.value = grupos.indexOf(hR.dep) >= 0 ? hR.dep : 'todos';
     sel.onchange = function () { hR.dep = sel.value; cuerpoHist(); };
     var filas = todas.map(function (o) { return fila(o, grupos); }), antes = histPrev ? fila(histPrev, grupos) : null, desde = hR.desde, hasta = hR.hasta;
-    function ix(k, c) { return 1 + grupos.indexOf(k) * 8 + CI[c]; }
+    function ix(k, c) { return 1 + grupos.indexOf(k) * CAMPOS.length + CI[c]; }
     var nota = '<div class="hnota">' + filas.length + ' registros en el período.' + (esVG ? ' Hay datos solo de los momentos en que la PC del trabajo estuvo enviando.' : ' Esta pantalla tiene datos solo de los momentos en que estuvo abierta en la PC del trabajo.') + '</div>';
     if (!filas.length) { $('hCuerpo').innerHTML = nota + '<div class="vacio">No hay registros en ese período.</div>'; return; }
     var ini = antes || filas[0], fin = filas[filas.length - 1], deps = hR.dep === 'todos' || grupos.indexOf(hR.dep) < 0 ? grupos : [hR.dep];
     var cmps = deps.map(function (k) {
       var t = '<div class="cmpd"><h4><i style="background:' + col[k] + '"></i>' + esc(nom[k]) + '</h4><table class="cmp"><tr><th></th><th>' + hhmm(ini[0], true) + '</th><th>' + hhmm(fin[0], true) + '</th><th>Cambio</th></tr>';
-      ['marcha', 'parados', 'fs', 'fgw', 'fnodo', 'caudal', 'presion'].forEach(function (c) {
-        var a = ini[ix(k, c)], b = fin[ix(k, c)], d = a == null || b == null ? null : Math.round((b - a) * 10) / 10, neg = c === 'parados' || c === 'fs' || c === 'fgw' || c === 'fnodo';
+      ['marcha', 'parados', 'fs', 'fgw', 'fnodo', 'fpme', 'caudal', 'presion'].forEach(function (c) {
+        var a = ini[ix(k, c)], b = fin[ix(k, c)], d = a == null || b == null ? null : Math.round((b - a) * 10) / 10, neg = c === 'parados' || c === 'fs' || c === 'fgw' || c === 'fnodo' || c === 'fpme';
         var mal = neg ? d > 0 : c === 'marcha' && d < 0, bien = neg ? d < 0 : c === 'marcha' && d > 0, dec = c === 'presion' ? 1 : 0;
         t += '<tr><td>' + NOMC[c] + '</td><td>' + f1(a, dec) + '</td><td><b>' + f1(b, dec) + '</b></td><td class="' + (mal ? 'mal' : bien ? 'bien' : '') + '">' + (d == null ? '–' : d === 0 ? '=' : (d > 0 ? '▲ +' : '▼ ') + f1(d, dec)) + '</td></tr>';
       });
@@ -917,7 +1000,7 @@ h2{font-size:15px;color:#0b3c6f;margin:16px 0 10px;display:flex;align-items:cent
       var p = base[j - 1], q = base[j];
       if (q[0] - p[0] > GAPH) ev.push({ t: q[0], gap: 'Sin registro entre ' + hhmm(p[0], true) + ' y ' + hhmm(q[0], true) });
       deps.forEach(function (k) {
-        [['estado', ['marcha', 'parados', 'fs']], ['com', ['fgw', 'fnodo']]].forEach(function (G) {
+        [['estado', ['marcha', 'parados', 'fs']], ['com', ['fgw', 'fnodo', 'fpme']]].forEach(function (G) {
           var cam = [], peor = false;
           G[1].forEach(function (c) { var a = p[ix(k, c)], b = q[ix(k, c)]; if (a != null && b != null && a !== b) { cam.push(NOMC[c] + ' ' + f1(a) + ' → ' + f1(b)); if ((c === 'marcha' && b < a) || (c !== 'marcha' && b > a)) peor = true; } });
           if (cam.length) ev.push({ t: q[0], k: k, cat: G[0], txt: cam.join(' · '), mal: peor });
@@ -931,7 +1014,7 @@ h2{font-size:15px;color:#0b3c6f;margin:16px 0 10px;display:flex;align-items:cent
     $('hCuerpo').innerHTML = nota + '<h2>Qué cambió</h2><div class="cmps">' + cmps + '</div><h2>Evolución</h2>' + leg + '<div class="grs">' +
       grafico(serie('marcha'), 'Pozos en marcha', 'pozos', desde, hasta, 0, true) + grafico(serie('parados'), 'Pozos parados', 'pozos', desde, hasta, 0, true) +
       grafico(serie('caudal'), 'Caudal total', 'm³/h', desde, hasta, 0) + grafico(serie('fnodo'), 'Fallas de nodo', 'cantidad', desde, hasta, 0, true) +
-      grafico(deps.map(function (k) { return { nom: nom[k], col: col[k], pts: filas.map(function (r) { var t = r[ix(k, 'total')]; return [r[0], t == null ? null : dispN(t, (r[ix(k, 'fgw')] || 0) + (r[ix(k, 'fnodo')] || 0))]; }) }; }), 'Disponibilidad de comunicación', '%', desde, hasta, 1) + '</div>' +
+      grafico(deps.map(function (k) { return { nom: nom[k], col: col[k], pts: filas.map(function (r) { var t = r[ix(k, 'total')]; return [r[0], t == null ? null : dispN(t, (r[ix(k, 'fgw')] || 0) + (r[ix(k, 'fnodo')] || 0) + (r[ix(k, 'fpme')] || 0))]; }) }; }), 'Disponibilidad de comunicación', '%', desde, hasta, 1) + '</div>' +
       '<h2>Cambios registrados</h2>' + lista;
     atarTips();
   }
@@ -986,7 +1069,7 @@ h2{font-size:15px;color:#0b3c6f;margin:16px 0 10px;display:flex;align-items:cent
       function par(i, dec, u) { return '<tr><td>' + u + '</td><td>' + f1(v(ini, p, i), dec) + '</td><td><b>' + f1(v(fin, p, i), dec) + '</b></td></tr>'; }
       return '<div class="cmpd"><h4><i style="background:' + col[p] + '"></i>' + esc(p) + '</h4><table class="cmp"><tr><th></th><th>' + hhmm(new Date(ini.ts).getTime(), true) + '</th><th>' + hhmm(new Date(fin.ts).getTime(), true) + '</th></tr>' +
         '<tr><td>Estado</td><td>' + (e0 == null ? '–' : esc(txE(e0, v(ini, p, 7)))) + '</td><td class="' + (e0 != null && e1 !== e0 ? (e1 === 1 ? 'bien' : 'mal') : '') + '"><b>' + (e1 == null ? '–' : esc(txE(e1, v(fin, p, 7)))) + '</b></td></tr>' +
-        '<tr><td>Alarmas</td><td>' + f1(a0) + '</td><td class="' + (a1 > a0 ? 'mal' : a1 < a0 ? 'bien' : '') + '"><b>' + f1(a1) + '</b></td></tr>' +
+        '<tr><td>Alarma</td><td>' + (a0 == null ? '–' : a0 ? (ALM[a0] || a0) : 'No') + '</td><td class="' + (a1 ? 'mal' : a0 ? 'bien' : '') + '"><b>' + (a1 == null ? '–' : a1 ? (ALM[a1] || a1) : 'No') + '</b></td></tr>' +
         par(1, 2, 'Presión [mca]') + par(2, 0, 'Caudal [m³/h]') + par(6, 1, 'Corriente [A]') + '</table></div>';
     }).join('');
     var ev = [], base = histPrev ? [histPrev].concat(todas) : todas;
@@ -996,7 +1079,7 @@ h2{font-size:15px;color:#0b3c6f;margin:16px 0 10px;display:flex;align-items:cent
       elegidos.forEach(function (p) {
         var a = v(p0, p, 0), b = v(q, p, 0), aa = v(p0, p, 4), bb = v(q, p, 4);
         if (a != null && b != null && a !== b) ev.push({ t: tq, k: p, cat: catDe(a, b), txt: flecha(a, b, v(p0, p, 7), v(q, p, 7)), mal: b !== 1 });
-        if (aa != null && bb != null && aa !== bb) ev.push({ t: tq, k: p, cat: 'alarma', txt: 'Alarmas ' + aa + ' → ' + bb, mal: bb > aa });
+        if (aa != null && bb != null && aa !== bb) ev.push({ t: tq, k: p, cat: 'alarma', txt: evAl(aa, bb), mal: bb > 0 });
       });
     }
     ev.reverse();
