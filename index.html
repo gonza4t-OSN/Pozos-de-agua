@@ -746,7 +746,7 @@ h2{font-size:15px;color:#0b3c6f;margin:16px 0 10px;display:flex;align-items:cent
         Object.keys(P).forEach(function (pz) {
           var x = P[pz] || [], e = x[0] || 0, pant = canon(r.pantalla), k = pant + '|' + pz, u = AV.ult[k];
           if (u && u.e !== e && baseVisible(codigoDe(r.pantalla))) { AV.ev.push({ t: t, base: codigoDe(r.pantalla), pant: pant, pozo: pz, de: u.e, a: e, rde: u.raw, ra: x[7] || null, cat: catDe(u.e, e), antes: u.t }); if (AV.listo) nuevos++; }
-          var al = x[4] || 0, ig = u && u.al === al; AV.ult[k] = { e: e, t: t, raw: x[7] || null, pr: x[1], q: x[2], al: al, da: ig ? u.da : t, dk: ig ? u.dk : !!u };
+          var al = x[4] || 0, ig = u && u.al === al; AV.ult[k] = { e: e, t: t, raw: x[7] || null, pr: x[1], q: x[2], uk: e === 1 || e === 2 ? e : (u && u.uk) || null, al: al, da: ig ? u.da : t, dk: ig ? u.dk : !!u };
         });
         if (t > AV.desde) AV.desde = t;
       });
@@ -819,7 +819,7 @@ h2{font-size:15px;color:#0b3c6f;margin:16px 0 10px;display:flex;align-items:cent
 
   /* ---------- producción mensual: horas de marcha y volumen de cada pozo ---------- */
   /* ---------- mapa de pozos ---------- */
-  var MAPA = 'Mapa', MP = { ub: null, err: null, map: null, capa: null, sig: '', f: 'todos', base: 'todas', ab: null, ajustado: false };
+  var MAPA = 'Mapa', MP = { ub: null, err: null, map: null, capa: null, sig: '', f: 'todos', base: 'todas', ab: null, ajustado: false, prev: {} };
   function esp(p) { return p === PROD || p === MAPA; }
   function cargarLeaflet() {
     if (window.L && window.L.map) return Promise.resolve();
@@ -833,14 +833,24 @@ h2{font-size:15px;color:#0b3c6f;margin:16px 0 10px;display:flex;align-items:cent
   }
   function quitarMapa() { if (MP.map) { MP.map.remove(); MP.map = null; MP.capa = null; } MP.sig = ''; MP.ab = null; MP.ajustado = false; }
   function sinComP(u) { return u.al > 0 || (u.e === 3 && /comunic/i.test(u.raw || '')); }
+  /* estado que cuenta el mapa: si el pozo no informa marcha o parado (por ej. "Sin Comunicación"), vale el último que se conoció, igual que en Producción */
+  function estM(k, u) { if (!u) return 0; return u.e === 1 || u.e === 2 ? u.e : u.uk || MP.prev[k] || 0; }
+  function buscarPrev(T) {
+    T.forEach(function (x) {
+      if (!x.u || x.es || MP.prev[x.k] !== undefined) return; MP.prev[x.k] = 0;
+      get('scada_vista_global', qP(x.pant) + 'select=ts,datos&' + encodeURIComponent('datos->pozos->' + x.pozo + '->>0') + '=in.(1,2)&order=ts.desc&limit=1').then(function (a) {
+        var v = a && a[0] && ((a[0].datos || {}).pozos || {})[x.pozo]; if (v && (v[0] === 1 || v[0] === 2)) { MP.prev[x.k] = v[0]; refrescarMapa(); }
+      }).catch(function () {});
+    });
+  }
   function pozosMapa() {
     var v = {}, L0 = [];
     (MP.ub || []).forEach(function (x) { var pant = canon(x.pantalla), k = pant + '|' + x.pozo; if (v[k] || !baseVisible(codigoDe(pant))) return; v[k] = 1;
       var u = AV.ult[k] || null; if (u && u.t < AV.desde - 3 * 36e5) u = null;
-      L0.push({ k: k, pant: pant, pozo: x.pozo, base: codigoDe(pant), lat: x.lat == null ? null : +x.lat, lon: x.lon == null ? null : +x.lon, u: u, sc: !!u && sinComP(u) }); });
+      L0.push({ k: k, pant: pant, pozo: x.pozo, base: codigoDe(pant), lat: x.lat == null ? null : +x.lat, lon: x.lon == null ? null : +x.lon, u: u, sc: !!u && sinComP(u), es: estM(k, u) }); });
     return L0;
   }
-  function pasaF(x) { return (MP.base === 'todas' || x.base === MP.base) && (MP.f === 'todos' || (MP.f === 'sc' ? x.sc : !!x.u && x.u.e === (MP.f === 'marcha' ? 1 : 2))); }
+  function pasaF(x) { return (MP.base === 'todas' || x.base === MP.base) && (MP.f === 'todos' || (MP.f === 'sc' ? x.sc : x.es === (MP.f === 'marcha' ? 1 : MP.f === 'parado' ? 2 : 0))); }
   function pintarMapa() {
     quitarMapa();
     $('app').innerHTML = '<div id="mpAv"></div><div class="mpf" id="mpF"></div><div id="mapa"><div class="vacio">Cargando el mapa…</div></div><div class="mpl"><span><i style="background:#2bb673"></i>En marcha</span><span><i style="background:#e8a317"></i>Parado</span><span><i style="background:#fdeaea;border:2px solid #d64545"></i>Sin comunicación</span><span><i style="background:#c3ccd6"></i>Sin dato reciente</span></div><div id="mpS"></div>';
@@ -862,7 +872,9 @@ h2{font-size:15px;color:#0b3c6f;margin:16px 0 10px;display:flex;align-items:cent
     var T = pozosMapa(), B = T.filter(function (x) { return MP.base === 'todas' || x.base === MP.base; });
     function n(f) { return B.filter(f).length; }
     var bs = BASES.filter(function (b) { return T.some(function (x) { return x.base === b; }); });
-    var fs = [['todos', 'Todos', B.length], ['marcha', 'En marcha', n(function (x) { return x.u && x.u.e === 1; })], ['parado', 'Parados', n(function (x) { return x.u && x.u.e === 2; })], ['sc', 'Sin comunicación', n(function (x) { return x.sc; })]];
+    var fs = [['todos', 'Todos', B.length], ['marcha', 'En marcha', n(function (x) { return x.es === 1; })], ['parado', 'Parados', n(function (x) { return x.es === 2; })], ['sc', 'Sin comunicación', n(function (x) { return x.sc; })]], nd = AV.listo ? n(function (x) { return !x.es; }) : 0;
+    if (nd) fs.splice(3, 0, ['sd', 'Sin estado', nd]); else if (MP.f === 'sd') MP.f = 'todos';
+    if (AV.listo) buscarPrev(T);
     if (document.activeElement !== $('mpB')) {
       $('mpF').innerHTML = '<select id="mpB" aria-label="Base"><option value="todas">Todas las bases</option>' + bs.map(function (b) { return '<option' + (MP.base === b ? ' selected' : '') + '>' + b + '</option>'; }).join('') + '</select>' + fs.map(function (f) { return '<button data-mf="' + f[0] + '"' + (MP.f === f[0] ? ' class="on"' : '') + '>' + f[1] + ' <b>' + (AV.listo ? f[2] : '…') + '</b></button>'; }).join('');
       $('mpB').onchange = function () { MP.base = this.value; MP.ajustado = false; this.blur(); refrescarMapa(); };
@@ -875,24 +887,24 @@ h2{font-size:15px;color:#0b3c6f;margin:16px 0 10px;display:flex;align-items:cent
     $('mpS').innerHTML = (B.length && !con ? '<div class="aviso">Ninguno de estos pozos tiene coordenadas cargadas, o el código no coincide con el de la app.</div>' : '') + (sin.length ? '<h2>Sin ubicación cargada · ' + sin.length + '</h2><div class="mps">' + sin.map(function (x) { return '<span>' + esc(x.pozo) + ' <small>' + esc(x.base) + '</small></span>'; }).join('') + '</div>' : '') + (!B.length ? '<div class="vacio">No hay pozos para mostrar.</div>' : '');
     marcar(false);
   }
-  function colE(x) { return x.u && x.u.e === 1 ? '#2bb673' : x.u && x.u.e === 2 ? '#e8a317' : '#c3ccd6'; }
+  function colE(x) { return x.es === 1 ? '#2bb673' : x.es === 2 ? '#e8a317' : '#c3ccd6'; }
   function fichaMapa(x) {
     var u = x.u, ec = u ? EST_COL[u.e] : '#c3ccd6';
-    return '<div class="mpp"><div class="mpt"><b>' + esc(x.pozo) + '</b><span class="est" style="background:' + ec + '22;color:' + (u && u.e === 2 ? '#8a5a00' : u && u.e ? ec : '#4a6584') + '">' + (u ? esc(txE(u.e, u.raw)) : 'Sin dato reciente') + '</span></div><small>' + esc(x.base + ' · ' + x.pant.split(' - ').slice(2).join(' - ')) + '</small>' +
+    return '<div class="mpp"><div class="mpt"><b>' + esc(x.pozo) + '</b><span class="est" style="background:' + ec + '22;color:' + (u && u.e === 2 ? '#8a5a00' : u && u.e ? ec : '#4a6584') + '">' + (u ? esc(txE(u.e, u.raw)) : 'Sin dato reciente') + '</span></div><small>' + esc(x.base + ' · ' + x.pant.split(' - ').slice(2).join(' - ')) + '</small>' + (u && x.es && x.es !== u.e ? '<div class="mpok" style="background:#eef3f8;color:#3b5a78">Último estado conocido: <b>' + (x.es === 1 ? 'En marcha' : 'Parado') + '</b></div>' : '') +
       (u && u.al ? camino(u.al) + '<small>' + (u.dk ? 'Desde las ' : 'Desde antes de las ') + hhmm(u.da, Date.now() - u.da > 72e6) + '</small>' : u && !x.sc ? '<div class="mpok">Comunicación normal</div>' : '') +
       (u ? '<div class="mpd"><span>Caudal <b>' + (u.q == null ? '–' : f1(u.q) + ' m³/h') + '</b></span><span>Presión <b>' + (u.pr == null ? '–' : f1(u.pr, 1) + ' mca') + '</b></span></div><small>Dato de las ' + hhmm(u.t, Date.now() - u.t > 72e6) + '</small>' : '') +
       '<div class="mpb"><button data-mh="1">Ver historial</button><a href="https://www.google.com/maps/dir/?api=1&destination=' + x.lat + ',' + x.lon + '" target="_blank" rel="noopener">Cómo llegar</a></div></div>';
   }
   function marcar(forzar) {
     var m = MP.map; if (!m) return;
-    var P = pozosMapa().filter(function (x) { return x.lat != null && pasaF(x); }), sig = JSON.stringify([m.getZoom(), P.map(function (x) { return [x.k, x.u && [x.u.e, x.u.al, x.u.q, x.u.pr, x.u.raw], x.sc]; })]);
+    var P = pozosMapa().filter(function (x) { return x.lat != null && pasaF(x); }), sig = JSON.stringify([m.getZoom(), P.map(function (x) { return [x.k, x.u && [x.u.e, x.es, x.u.al, x.u.q, x.u.pr, x.u.raw], x.sc]; })]);
     /* dos pozos cargados con la misma coordenada: se separan unos metros para poder tocarlos */
     var c = {}; P.forEach(function (x) { var q = x.lat.toFixed(5) + ',' + x.lon.toFixed(5), i = c[q] = (c[q] || 0) + 1; x.la = x.lat; x.lo = x.lon; if (i > 1) { x.la += .00016 * Math.sin(i * 1.3); x.lo += .0002 * Math.cos(i * 1.3); } });
     if (!MP.ajustado && P.length) { MP.ajustado = true; m.fitBounds(P.map(function (x) { return [x.la, x.lo]; }), { padding: [45, 30], maxZoom: 15, animate: false }); return marcar(true); }
     if (!forzar && sig === MP.sig) return; MP.sig = sig;
     var ab = MP.ab; MP.rehace = true; MP.capa.clearLayers(); MP.rehace = false;
     /* etiqueta con nombre; si se tapan entre sí queda un punto y al acercar aparece el nombre. Primero las que no comunican */
-    var caj = [], ord = P.slice().sort(function (a, b) { return (b.sc ? 2 : 0) + (b.u && b.u.e === 2 ? 1 : 0) - (a.sc ? 2 : 0) - (a.u && a.u.e === 2 ? 1 : 0); });
+    var caj = [], ord = P.slice().sort(function (a, b) { return (b.sc ? 2 : 0) + (b.es === 2 ? 1 : 0) - (a.sc ? 2 : 0) - (a.es === 2 ? 1 : 0); });
     ord.forEach(function (x) {
       var pt = m.project([x.la, x.lo], m.getZoom()), tf = x.sc ? '⚠ ' + (x.u.al ? ALM[x.u.al] || 'Alarma' : 'Sin com.') : '', w = 30 + x.pozo.length * 8.5 + (tf ? 12 + tf.length * 7 : 0), h = 26;
       var b = [pt.x - w / 2, pt.y - h / 2, pt.x + w / 2, pt.y + h / 2], libre = !caj.some(function (o) { return b[0] < o[2] && b[2] > o[0] && b[1] < o[3] && b[3] > o[1]; });
