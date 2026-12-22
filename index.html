@@ -476,7 +476,7 @@ h2{font-size:15px;color:#0b3c6f;margin:16px 0 10px;display:flex;align-items:cent
     completarPme(D, tipo);
     var grupos = tipo === 'vg' ? DEPS().filter(function (k) { return D[k]; }) : gruposDe(D), g = tipo === 'vg' ? (MIDEP === 'todos' ? D.global : D[MIDEP]) : null;
     if (!g || g.total == null) { g = { total: 0, marcha: 0, parados: 0, fs: 0, caudal: 0, fgw: 0, fnodo: 0 }; var ps = 0, np = 0; grupos.forEach(function (k) { var x = D[k] || {}; for (var c in g) g[c] += x[c] || 0; if (x.presion != null) { ps += x.presion; np++; } }); g.presion = np ? ps / np : null; }
-    var vgc = tipo === 'vg', pA = actual; g.fpme = null; grupos.forEach(function (k) { var x = D[k] || {}; if (x.fpme != null) g.fpme = (g.fpme || 0) + x.fpme; });
+    var vgc = tipo === 'vg', pA = actual; g = Object.assign({}, g); /* copia: con un solo departamento, g es el mismo dato que se suma abajo */ g.fpme = null; grupos.forEach(function (k) { var x = D[k] || {}; if (x.fpme != null) g.fpme = (g.fpme || 0) + x.fpme; });
     cargarAgg(pA, function () { if (actual === pA && vista === 'vivo') pintarVivo(); });
     var aT = aggDe(pA, actual === VG && MIDEP !== 'todos' ? [MIDEP] : null);
     function k2(m, html) { return vgc ? html.replace('<div class="k">', '<div class="k clic" data-m="' + m + '">') : html; }
