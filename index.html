@@ -322,6 +322,14 @@ h2{color:#0a2450}
 @media (max-width:520px){.per label{grid-column:1/-1;flex-direction:row;align-items:center;font-size:13px}.per label input{flex:1}.per .rotpe{width:52px;flex:none}}
 @media (min-width:760px){.per{grid-template-columns:210px 210px auto auto;justify-content:start}}
 @media (min-width:900px){#hoja .hpanel.max .grs{grid-template-columns:repeat(2,minmax(0,1fr));gap:0 10px}}
+
+/* historial del pozo: tarjetas de estado y acumulado del mes */
+.r3{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0}.r3 #dspHoja{grid-column:1/-1}.r3 .rs{padding:7px 12px;height:100%;box-sizing:border-box}.r3 .rs b{font-size:16px;line-height:1.25;display:block}.r3 .rs em{font-size:11px}
+.rcom{display:flex;align-items:center;gap:12px}.rcom .sig{width:30px;height:30px;flex:none}.r3 .rcom b{font-size:20px;display:inline-block;margin-right:8px}.r3 .rcom em{display:inline;color:#4a6584}
+.mscab{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 0 6px}.mscab>b{color:#0b3c6f;font-size:14px;white-space:nowrap}.mscab span{display:flex;align-items:center;background:#fff;border:1px solid #b9d3e8;border-radius:10px}.mscab em{font-style:normal;font-size:13px;color:#12304f;min-width:104px;text-align:center}.mscab button{width:34px;height:36px;border:0;background:none;color:#1565c0;font-size:22px;line-height:1;cursor:pointer}.mscab button:disabled{color:#c3d1de;cursor:default}
+.msg2{display:grid;gap:8px;margin-bottom:8px}.msg2 .rs{padding:9px 12px}.msg2 .rs>span{justify-content:space-between}.msg2 .rs>b{font-size:21px}.msd{font-style:normal;color:#1565c0;font-weight:600;font-size:12px}.msv{color:#4a6584;font-size:13px}.msg2 .rs b.msq{font-size:16px;color:#5b7490;display:block}.msn{color:#4a6584;font-size:12px}
+.msb{display:flex;align-items:stretch;height:56px;margin-top:6px;border-bottom:1px solid #d5e3ef;touch-action:pan-y}.msb i{flex:1;display:flex;align-items:flex-end;padding:0 1px;min-width:0;border-radius:3px 3px 0 0}.msb u{display:block;width:100%;border-radius:2px 2px 0 0;pointer-events:none}.msb .sel{background:#dcebfa}.mse{display:flex;justify-content:space-between;font-size:11px;color:#6b829a;margin-top:2px}.tip small{color:#4a6584;font-size:11px}
+@media (min-width:700px){.r3{grid-template-columns:1.6fr 1fr 1fr}.r3 #dspHoja{grid-column:auto}.msg2{grid-template-columns:repeat(2,minmax(0,1fr))}.msb{height:70px}}
 </style>
 </head>
 <body>
@@ -877,7 +885,7 @@ h2{color:#0a2450}
   }
   var hojaPz = { pz: null };
   function abrirPozo(pz, mismo) {
-    hojaPz.pz = pz; var pant = actual; if (!mismo) perReset();
+    hojaPz.pz = pz; var pant = actual; if (!mismo) { perReset(); MP2.off = 0; }
     abrirHoja(pz + ' · ' + pant.split(' - ').slice(2).join(' - ') + ' (' + codigoDe(pant) + ')', '<div id="hjCuerpo"><div class="vacio">Cargando…</div></div>', function () { abrirPozo(pz, true); });
     var hasta = PER.hasta, desde = PER.desde, nP = ++PER.n;
     Promise.all([rango(pant, desde, hasta), previa(pant, desde)]).then(function (r) {
@@ -889,12 +897,24 @@ h2{color:#0a2450}
       tipsDatos = [];
       var rows = r[0].filter(function (o) { return ((o.datos || {}).pozos || {})[pz]; }), prev = r[1] && ((r[1].datos || {}).pozos || {})[pz] ? r[1] : null;
       var nota = '<div class="hnota">' + rows.length + ' registros. Esta pantalla tiene datos solo de los momentos en que estuvo abierta en la PC del trabajo (o en el recorrido automático).</div>' + perNota(r[0]);
-      if (!rows.length) { $('hjCuerpo').innerHTML = nota + '<div class="vacio">No hay registros de este pozo en ese período.</div>'; return; }
+      if (!rows.length) { $('hjCuerpo').innerHTML = nota + '<div id="mesPz"></div><div class="vacio">No hay registros de este pozo en ese período.</div>'; pedirMes(pant, pz); return; }
       function v(o, i) { var x = ((o.datos || {}).pozos || {})[pz]; return x && x[i] != null ? x[i] : null; }
-      function pts(i) { return rows.map(function (o) { return [new Date(o.ts).getTime(), v(o, i)]; }); }
+      /* sin comunicación se mantiene el último dato transmitido (3.er valor = true); la falla PME solo afecta tensión y corriente */
+      function pts(i) {
+        var out = [], u = null, tu = desde, fin = Math.min(hasta, Date.now());
+        function vale(o) { var x = ((o.datos || {}).pozos || {})[pz] || [], al = x[4] || 0; return x[i] == null || !comOk(x) || al === 1 || al === 2 || (al === 3 && (i === 5 || i === 6)) ? null : x[i]; }
+        function puente(t) { if (u == null) return; for (var y = tu + 30 * 60000; y < t - 60000; y += 30 * 60000) out.push([y, u, true]); }
+        if (prev) { u = vale(prev); if (u != null) out.push([desde, u, true]); }
+        rows.forEach(function (o) {
+          var t = new Date(o.ts).getTime(), x = vale(o); if (t - tu > GAPH) { puente(t); if (u != null) out.push([t - 1000, u, true]); }
+          if (x != null) u = x; out.push([t, u, x == null && u != null]); tu = t;
+        });
+        if (u != null && fin - tu > 5 * 60000) { puente(fin); out.push([fin, u, true]); }
+        return out;
+      }
       var ult = rows[rows.length - 1], e = v(ult, 0) || 0, al = v(ult, 4) || 0;
-      cargarDisp(pant, function () { var el = document.getElementById('dspHoja'); if (el && hojaPz.pz === pz) el.innerHTML = barraDisp(dispDe(pant, pz), true); });
-      var h = nota + '<div id="dspHoja">' + barraDisp(dispDe(pant, pz), true) + '</div><div class="rss"><div class="rs"><span>' + (Date.now() - hasta > 10 * 60000 ? 'Estado al final del período' : 'Estado actual') + '</span><b style="color:' + EST_COL[e] + '">' + esc(txE(e, v(ult, 7))) + '</b><em>' + hhmm(new Date(ult.ts).getTime(), true) + '</em></div><div class="rs"><span>Alarma</span><b style="color:' + (al ? '#c0392b' : '#0b3c6f') + ';font-size:16px">' + (al ? txAl(al) : 'Sin alarmas') + '</b></div></div>';
+      cargarDisp(pant, function () { var el = document.getElementById('dspHoja'); if (el && hojaPz.pz === pz) { el.innerHTML = tarjCom(dispDe(pant, pz)); pintarMes(pant, pz); } });
+      var h = nota + '<div class="r3"><div id="dspHoja">' + tarjCom(dispDe(pant, pz)) + '</div><div class="rs"><span>' + (Date.now() - hasta > 10 * 60000 ? 'Estado al final del período' : 'Estado actual') + '</span><b style="color:' + EST_COL[e] + '">' + esc(txE(e, v(ult, 7))) + '</b><em>' + hhmm(new Date(ult.ts).getTime(), true) + '</em></div><div class="rs"><span>Alarma</span><b style="color:' + (al ? '#c0392b' : '#0b3c6f') + '">' + (al ? txAl(al) : 'Sin alarmas') + '</b></div></div><div id="mesPz"></div>';
       var tMarcha = 0, tTot = 0;
       for (var j = 0; j < rows.length; j++) { var t0 = new Date(rows[j].ts).getTime(), t1 = j + 1 < rows.length ? new Date(rows[j + 1].ts).getTime() : Math.min(hasta, Date.now()); if (t1 - t0 > GAPH) t1 = t0 + 2 * 60000; tTot += t1 - t0; if (v(rows[j], 0) === 1) tMarcha += t1 - t0; }
       if (tTot) h += '<div class="hnota">En marcha el <b>' + Math.round(tMarcha * 100 / tTot) + '%</b> del tiempo registrado en el período.</div>';
@@ -913,7 +933,7 @@ h2{color:#0a2450}
       }
       ev.reverse();
       h += '<h2>Cambios</h2>' + listaCats(ev, hasta - desde > 864e5, function () { return ''; });
-      DIMG = null; $('hjCuerpo').innerHTML = h; atarTips($('hjCuerpo'));
+      DIMG = null; $('hjCuerpo').innerHTML = h; atarTips($('hjCuerpo')); pedirMes(pant, pz);
   }
   function abrirDepto(k) {
     var bases = DEP_BASES[k] || [];
@@ -1124,7 +1144,7 @@ h2{color:#0a2450}
     });
   }
 
-  var PROD = 'Producción', PRK = 'vgCelular.prod.v5', PR = { cache: {}, cargando: false, prog: '', mesSel: 0, filtro: 'todos', busca: '', t: 0, abiertas: {} };
+  var PROD = 'Producción', PRK = 'vgCelular.prod.v6', PR = { cache: {}, cargando: false, prog: '', mesSel: 0, filtro: 'todos', busca: '', t: 0, abiertas: {} };
   try { PR.cache = JSON.parse(localStorage.getItem(PRK) || '{}') || {}; } catch (e) { PR.cache = {}; }
   function mesClave(off) { var d = new Date(); d.setDate(1); d.setHours(0, 0, 0, 0); d.setMonth(d.getMonth() - off); return d; }
   function prodGuardar() { try { var c = {}, k0 = ymd(mesClave(0)), k1 = ymd(mesClave(1)); [k0, k1].forEach(function (k) { if (PR.cache[k]) c[k] = PR.cache[k]; }); PR.cache = c; localStorage.setItem(PRK, JSON.stringify(c)); } catch (e) {} }
@@ -1136,13 +1156,21 @@ h2{color:#0a2450}
     if (a.cur.e === 1) { a.h += dt; if (est) a.he += dt; if (a.cur.q != null) { a.vol += a.cur.q * dt / 36e5; a.hq += dt; } }
     if (est) a.est += dt;
   }
+  /* reparte un tramo en marcha entre los días del mes: a.d[día] = [horas (ms), volumen] */
+  function diasP(a, t0, t1) {
+    if (!a.cur || a.cur.e !== 1) return; a.d = a.d || {};
+    while (t0 < t1) {
+      var d = new Date(t0), sig = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime(), f = Math.min(t1, sig), D = a.d[d.getDate()] || (a.d[d.getDate()] = [0, 0]);
+      D[0] += f - t0; if (a.cur.q != null) D[1] += a.cur.q * (f - t0) / 36e5; t0 = f;
+    }
+  }
   function integrarProd(M, rows) {
     rows.forEach(function (r) {
       var t = new Date(r.ts).getTime(), P = r.pozos || (r.datos || {}).pozos; if (!P || pantMala(r.pantalla) || t < M.ini || t >= M.fin) return;
       Object.keys(P).forEach(function (pz) {
         var x = P[pz] || [], pant = canon(r.pantalla), k = pant + '|' + pz;
         var a = M.pz[k] || (M.pz[k] = { pant: pant, pozo: pz, h: 0, he: 0, vol: 0, hq: 0, est: 0, t: null, cur: null, ok: true, conQ: false, ult: null, tt: 0, mt: 0, mal: false });
-        if (a.t != null) { var dt = t - a.t; tramoP(a, Math.min(dt, MAXGAP), !a.ok); if (dt > MAXGAP) tramoP(a, dt - MAXGAP, true); if (dt <= MAXGAP) { a.tt += dt; if (a.mal) a.mt += dt; } }
+        if (a.t != null) { var dt = t - a.t; if (M.dias) diasP(a, a.t, t); tramoP(a, Math.min(dt, MAXGAP), !a.ok); if (dt > MAXGAP) tramoP(a, dt - MAXGAP, true); if (dt <= MAXGAP) { a.tt += dt; if (a.mal) a.mt += dt; } }
         var ok = comOk(x);
         if (ok) { a.cur = { e: x[0], q: x[2] != null && x[0] === 1 ? x[2] : (x[0] === 1 ? null : 0) }; if (x[2] != null && x[2] > 0) a.conQ = true; }
         a.ok = ok; a.t = t; a.ult = { e: x[0], raw: x[7] || null, q: x[2] }; a.mal = !ok || (x[4] || 0) > 0;
@@ -1176,6 +1204,61 @@ h2{color:#0a2450}
     }
     pag(0).then(function () { PR.cargando = false; PR.prog = ''; prodGuardar(); if (actual === PROD) pintarProd(); })
       .catch(function (e) { PR.cargando = false; PR.prog = 'No se pudo leer: ' + traducir(e); if (actual === PROD) pintarProd(); });
+  }
+  /* ---------- horas y producción de un pozo, mes a mes y por día (misma cuenta que la pantalla Producción) ---------- */
+  var MPK = 'vgCelular.mesPozo.v1', MP2 = { c: {}, off: 0, carg: {} };
+  try { MP2.c = JSON.parse(localStorage.getItem(MPK) || '{}') || {}; } catch (e) { MP2.c = {}; }
+  function mesGuardar() {
+    try { var L = Object.keys(MP2.c).sort(function (a, b) { return (MP2.c[b].uso || 0) - (MP2.c[a].uso || 0); }); L.slice(12).forEach(function (k) { delete MP2.c[k]; }); localStorage.setItem(MPK, JSON.stringify(MP2.c)); } catch (e) {}
+  }
+  function cargarMes(pant, off, cb) {
+    var ini = mesClave(off), fin = mesClave(off - 1), k = ymd(ini) + '|' + pant, C = MP2.carg[k];
+    var M = MP2.c[k] || (MP2.c[k] = { ini: ini.getTime(), fin: fin.getTime(), desde: 0, dias: true, pz: {} }); M.uso = Date.now();
+    if (C && (C.act || Date.now() - C.t < 60000)) { C.cb = cb; if (!C.act) cb(); return; }
+    C = MP2.carg[k] = { act: true, t: Date.now(), cb: cb, err: '' };
+    var q = qP(pant) + 'select=pantalla,ts,pozos:datos->pozos&ts=' + (M.desde ? 'gt.' : 'gte.') + encodeURIComponent(new Date(M.desde || M.ini).toISOString()) + '&ts=lt.' + encodeURIComponent(fin.toISOString()) + '&order=ts.asc';
+    function pag(i) { return get('scada_vista_global', q, i + '-' + (i + 999)).then(function (a) { integrarProd(M, a); if (a.length === 1000) return pag(i + 1000); }); }
+    pag(0).then(function () { C.act = false; C.t = Date.now(); mesGuardar(); C.cb(); }).catch(function (e) { C.act = false; C.t = 0; C.err = traducir(e); C.cb(); });
+  }
+  function mesHtml(pant, pz) {
+    var off = MP2.off, ini = mesClave(off), k = ymd(ini) + '|' + pant, M = MP2.c[k], C = MP2.carg[k] || { act: true }, d0 = dispDe(pant, pz), maxOff = 12;
+    if (d0 && d0.ini) { var di = new Date(d0.ini), hy = new Date(); maxOff = (hy.getFullYear() - di.getFullYear()) * 12 + hy.getMonth() - di.getMonth(); }
+    var nom = ini.toLocaleDateString('es-AR', { month: 'long' }) + ' ' + ini.getFullYear(); nom = nom.charAt(0).toUpperCase() + nom.slice(1);
+    var h = '<div class="mscab"><b>Acumulado del mes</b><span><button id="msA" aria-label="Mes anterior"' + (off >= maxOff ? ' disabled' : '') + '>‹</button><em>' + nom + '</em><button id="msS" aria-label="Mes siguiente"' + (off <= 0 ? ' disabled' : '') + '>›</button></span></div>';
+    if (C.act) return h + '<div class="msg2"><div class="rs msv">Calculando las horas y la producción del mes…</div></div>';
+    if (C.err) return h + '<div class="msg2"><div class="rs msv">No se pudo leer el mes: ' + esc(C.err) + '</div></div>';
+    var f = totalesProd(M || { pz: {}, fin: 0 }).filter(function (x) { return x.pozo === pz; })[0], a = M && M.pz[canon(pant) + '|' + pz];
+    if (!f) return h + '<div class="msg2"><div class="rs msv">No hay registros de este pozo en el mes.</div></div>';
+    var tmp = { cur: a.cur, d: JSON.parse(JSON.stringify(a.d || {})) }, hasta = Math.min(Date.now(), M.fin); if (a.t != null && hasta > a.t) diasP(tmp, a.t, hasta);
+    var nd = new Date(ini.getFullYear(), ini.getMonth() + 1, 0).getDate(), ult = off === 0 ? new Date().getDate() : nd;
+    function barras(i, col, tope) {
+      var mx = tope || 0, s = '', j; if (!tope) for (j = 1; j <= nd; j++) mx = Math.max(mx, (tmp.d[j] || [0, 0])[i]);
+      for (j = 1; j <= nd; j++) { var v = (tmp.d[j] || [0, 0])[i], al = mx ? v * 100 / mx : 0; s += '<i data-dia="' + j + '"' + (j > ult ? ' class="fut"' : '') + '><u style="height:' + (v > 0 ? Math.max(3, al) : 0).toFixed(1) + '%;background:' + col + '"></u></i>'; }
+      return '<div class="msb">' + s + '</div><div class="mse"><span>1</span><span>' + Math.ceil(nd / 2) + '</span><span>' + nd + '</span></div>';
+    }
+    var sinQ = !f.conQ, est = f.he > 36e5 ? 'Incluye ' + fH(f.he) + ' h sin comunicación, contadas con el último estado.' : '';
+    h += '<div class="msg2"><div class="rs"><span>Horas en marcha<em class="msd"></em></span><b>' + fH(f.h) + ' <small>h en el mes</small></b>' + barras(0, '#1565c0', 864e5) + '</div>' +
+      '<div class="rs"><span>Producción<em class="msd"></em></span>' + (sinQ ? '<b class="msq">Sin caudalímetro</b><small class="msn">El portal no informó caudal de este pozo en el mes.</small>' : '<b>' + f1(f.vol, 0) + ' <small>m³ en el mes</small></b>' + barras(1, '#0f7fb5')) + '</div></div>' + (est ? '<div class="hnota">' + est + '</div>' : '');
+    mesHtml.d = tmp.d; mesHtml.sinQ = sinQ; mesHtml.mes = ini.getMonth() + 1; return h;
+  }
+  function pintarMes(pant, pz) {
+    var el = $('mesPz'); if (!el || hojaPz.pz !== pz) return; el.innerHTML = mesHtml(pant, pz);
+    function ir(n) { return function () { MP2.off += n; pedirMes(pant, pz); }; }
+    if ($('msA')) $('msA').onclick = ir(1); if ($('msS')) $('msS').onclick = ir(-1);
+    var ds = el.querySelectorAll('.msd'), D = mesHtml.d;
+    Array.prototype.forEach.call(el.querySelectorAll('.msb'), function (b) {
+      function ver(e) {
+        var i = e.target.closest ? e.target.closest('[data-dia]') : null; if (!i) return; var j = +i.getAttribute('data-dia'), v = D[j] || [0, 0];
+        Array.prototype.forEach.call(el.querySelectorAll('.msb .sel'), function (x) { x.classList.remove('sel'); }); Array.prototype.forEach.call(el.querySelectorAll('[data-dia="' + j + '"]'), function (x) { x.classList.add('sel'); });
+        if (ds[0]) ds[0].textContent = j + '/' + mesHtml.mes + ': ' + f1(v[0] / 36e5, 1) + ' h'; if (ds[1] && !mesHtml.sinQ) ds[1].textContent = j + '/' + mesHtml.mes + ': ' + f1(v[1], 0) + ' m³';
+      }
+      b.addEventListener('pointermove', ver); b.addEventListener('pointerdown', ver);
+    });
+  }
+  function pedirMes(pant, pz) { cargarMes(pant, MP2.off, function () { pintarMes(pant, pz); }); pintarMes(pant, pz); }
+  function tarjCom(d) {
+    var c = d ? colDisp(d.pct) : '#6b829a', v = !d ? '…' : d.pct >= 99.95 ? '100%' : d.pct.toFixed(1).replace('.', ',') + '%';
+    return '<div class="rs rcom" style="color:' + c + '">' + senal(d ? d.pct : null) + '<div><span>Disponibilidad de comunicación</span><b style="color:' + c + '">' + v + '</b>' + (d ? '<em>desde el ' + hhmm(d.ini, true) + '</em>' : '') + '</div></div>';
   }
   function fH(ms) { var h = ms / 36e5; return h >= 100 ? f1(h, 0) : f1(h, 1); }
   function depDe(b) { for (var d in DEP_BASES) if (DEP_BASES[d].indexOf(b) >= 0) return d; return ''; }
@@ -1439,7 +1522,7 @@ h2{color:#0a2450}
     if (unidad === '%') { max = 100; nice = 25; }
     function X(t) { return L + (t - desde) / (hasta - desde) * pw; } function Y(v) { return T + ph - v / max * ph; }
     var s = '', largo = hasta - desde > 864e5;
-    for (var g = 0; g <= max + 1e-9; g += nice) s += '<line x1="' + L + '" x2="' + (L + pw) + '" y1="' + Y(g) + '" y2="' + Y(g) + '" stroke="#e3edf6"/><text x="' + (L - 5) + '" y="' + (Y(g) + 4) + '" text-anchor="end" class="ax">' + f1(g, nice < 1 ? 1 : 0) + '</text>';
+    for (var g = 0; g <= max + 1e-9; g += nice) s += '<line x1="' + L + '" x2="' + (L + pw) + '" y1="' + Y(g) + '" y2="' + Y(g) + '" stroke="#e3edf6"/><text x="' + (L - 5) + '" y="' + (Y(g) + 4) + '" text-anchor="end" class="ax">' + f1(g, nice % 1 ? 1 : 0) + '</text>';
     var nx = Math.max(largo ? 2 : 3, Math.min(8, Math.floor(pw / (largo ? 110 : 90)))); if (!DIMG) nx = 3;
     for (var i = 0; i <= nx; i++) { var tt = desde + (hasta - desde) * i / nx; s += '<text x="' + X(tt) + '" y="' + (H - 5) + '" text-anchor="' + (i === 0 ? 'start' : i === nx ? 'end' : 'middle') + '" class="ax">' + hhmm(tt, largo) + '</text>'; }
     var fin = [];
@@ -1466,14 +1549,14 @@ h2{color:#0a2450}
     Array.prototype.forEach.call(en.querySelectorAll('[data-amp]'), function (b) { b.onclick = function () { ampliar(+b.getAttribute('data-amp')); }; });
     Array.prototype.forEach.call(en.querySelectorAll('[data-tip]'), function (g) {
       var D = tipsDatos[+g.getAttribute('data-tip')]; if (!D) return;
-      var svg = g.querySelector('svg'), tip = g.querySelector('.tip'), cx = g.querySelector('.cx'), hit = g.querySelector('.hit');
+      var hit = g.querySelector('.hit'), svg = hit.ownerSVGElement, tip = g.querySelector('.tip'), cx = g.querySelector('.cx');
       var ts = []; D.series.forEach(function (sr) { sr.pts.forEach(function (p) { if (p[1] != null) ts.push(p[0]); }); }); ts = ts.sort(function (a, b) { return a - b; }).filter(function (t, i, a) { return !i || a[i - 1] !== t; });
       if (!ts.length) return;
       function mover(e) {
         var r = svg.getBoundingClientRect(), sx = (e.clientX - r.left) * D.W / r.width, t = D.desde + (sx - D.L) / D.pw * (D.hasta - D.desde), best = ts[0];
         ts.forEach(function (x) { if (Math.abs(x - t) < Math.abs(best - t)) best = x; });
         var x = D.L + (best - D.desde) / (D.hasta - D.desde) * D.pw; cx.setAttribute('x1', x); cx.setAttribute('x2', x); cx.style.display = '';
-        tip.innerHTML = '<b>' + hhmm(best, true) + '</b>' + D.series.map(function (sr) { var v = null; sr.pts.forEach(function (p) { if (p[0] === best) v = p[1]; }); return '<div><i style="background:' + sr.col + '"></i>' + esc(sr.nom) + '<span>' + f1(v, D.dec) + '</span></div>'; }).join('');
+        tip.innerHTML = '<b>' + hhmm(best, true) + '</b>' + D.series.map(function (sr) { var v = null, mant = false; sr.pts.forEach(function (p) { if (p[0] === best) { v = p[1]; mant = !!p[2]; } }); return '<div><i style="background:' + sr.col + '"></i>' + esc(sr.nom) + '<span>' + f1(v, D.dec) + '</span></div>' + (mant ? '<small>último dato transmitido</small>' : ''); }).join('');
         var px = x * r.width / D.W; tip.style.display = 'block'; tip.style.left = Math.max(4, Math.min(px + 10, r.width - 150)) + 'px'; tip.style.top = '30px';
       }
       hit.addEventListener('pointermove', mover); hit.addEventListener('pointerdown', mover);
