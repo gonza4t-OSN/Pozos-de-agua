@@ -306,6 +306,22 @@ h2{color:#0a2450}
 @media (max-width:350px){.reloj{width:84px}.d .top{gap:10px}.le{gap:5px;font-size:12px}.le b{min-width:24px;font-size:15px}}
 .reloj{width:138px}.le{font-size:13.5px}
 @media (max-width:350px){.reloj{width:112px}}
+
+/* historial: período, maximizar y ampliar */
+.per{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-bottom:8px;align-items:end}
+.per label{font-size:12px;color:#4a6584;display:flex;flex-direction:column;gap:3px}
+.per input{border:1px solid #b9d3e8;border-radius:10px;padding:0 8px;height:40px;font-size:14px;color:#12304f;background:#fff;width:100%;min-width:0;font-family:inherit}
+.per button{height:40px;border-radius:10px;font-size:14px;font-weight:600;padding:0 16px;cursor:pointer;font-family:inherit}
+.perv{background:#1565c0;color:#fff;border:0}.per24{background:#fff;color:#1565c0;border:1px solid #b9d3e8}.per24.on{background:#dcebfa;border-color:#1565c0}
+.perr{grid-column:1/-1;color:#c0392b;font-size:13px;font-weight:600}.perr:empty{display:none}
+#hMax{display:flex;align-items:center;justify-content:center;padding:0}#hMax svg,.gamp svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#hoja .gr{max-width:none;margin-left:0;margin-right:0;min-width:0}#hoja .gfr{grid-column:1/-1}#hoja .grs{display:grid;grid-template-columns:minmax(0,1fr);gap:0}#hoja .grt{display:flex;align-items:center;gap:6px;min-height:28px}#hoja .grt .gamp{margin-left:auto}
+.gamp{width:30px;height:28px;border:0;background:#eef5fd;color:#1565c0;border-radius:8px;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;font-size:14px}
+.hpanel.max{top:0;bottom:0;left:0;right:0;width:auto;margin:0;max-height:none;border-radius:0;animation:none}.hpanel.max .hcab{border-radius:0}.hpanel.max .hcont{flex:1}
+#gAmpl{position:fixed;inset:0;z-index:30;background:rgba(11,45,90,.55);padding:12px;display:flex;align-items:center}#gAmpl .gr{flex:1;margin:0;padding:12px}#gAmpl .grt{font-size:16px}
+@media (max-width:520px){.per label{grid-column:1/-1;flex-direction:row;align-items:center;font-size:13px}.per label input{flex:1}.per .rotpe{width:52px;flex:none}}
+@media (min-width:760px){.per{grid-template-columns:210px 210px auto auto;justify-content:start}}
+@media (min-width:900px){#hoja .hpanel.max .grs{grid-template-columns:repeat(2,minmax(0,1fr));gap:0 10px}}
 </style>
 </head>
 <body>
@@ -674,14 +690,72 @@ h2{color:#0a2450}
   var DERIV = { dcom: function (x) { return dispN(x.total, sinCom(x)); }, dgw: function (x) { var d = dispN(x.total, x.fgw); return d == null ? null : 100 - d; }, dnodo: function (x) { var d = dispN(x.total, x.fnodo); return d == null ? null : 100 - d; }, dpme: function (x) { var d = x.fpme == null ? null : dispN(x.total, x.fpme); return d == null ? null : 100 - d; } };
   function colFalla(p) { return p <= 5 ? '#1f8a55' : p <= 20 ? '#c27c00' : '#c0392b'; }
   function valDe(x, m) { if (!x) return null; if (DERIV[m]) return x.total == null ? null : DERIV[m](x); return x[m] == null ? null : x[m]; }
-  var hoja = { m: null, horas: 6 };
-  function abrirHoja(titulo, html) {
+  var hoja = { m: null };
+  /* ---------- período del historial (Desde / Hasta), maximizar y ampliar un gráfico ---------- */
+  var PER = { fijo: false, desde: 0, hasta: 0, max: false, n: 0 }, MAXDIAS = 31, hojaPinta = null, grafMax = null;
+  function perReset() { PER.fijo = false; }
+  function perCalc() { if (!PER.fijo) { PER.hasta = Date.now(); PER.desde = PER.hasta - 864e5; } }
+  function perHtml() {
+    perCalc(); var mx = aLocal(Date.now());
+    return '<div class="per"><label><span class="rotpe">Desde</span><input type="datetime-local" id="pD" max="' + mx + '" value="' + aLocal(PER.desde) + '"></label><label><span class="rotpe">Hasta</span><input type="datetime-local" id="pH" max="' + mx + '" value="' + aLocal(PER.hasta) + '"></label>' +
+      '<button class="perv" id="pVer">Ver</button><button class="per24' + (PER.fijo ? '' : ' on') + '" id="p24">' + (PER.fijo ? 'Volver a 24 h' : 'Últimas 24 h') + '</button><div class="perr" id="pErr" aria-live="polite"></div></div>';
+  }
+  function perAtar(abrir) {
+    var err = function (t) { $('pErr').textContent = t; };
+    $('pD').oninput = $('pH').oninput = function () { err(''); };
+    $('p24').onclick = function () { PER.fijo = false; abrir(); };
+    $('pVer').onclick = function () {
+      var a = new Date($('pD').value).getTime(), b = new Date($('pH').value).getTime(), ya = Date.now();
+      if (isNaN(a) || isNaN(b)) return err('Completá el día y la hora en Desde y en Hasta.');
+      if (a >= ya) return err('Desde tiene que ser anterior a ahora.');
+      if (b > ya) b = ya;
+      if (a >= b) return err('Desde tiene que ser anterior a Hasta.');
+      if (b - a > (MAXDIAS + 0.05) * 864e5) return err('Elegí hasta ' + MAXDIAS + ' días por vez.');
+      PER.fijo = true; PER.desde = a; PER.hasta = b; abrir();
+    };
+  }
+  function perNota(rows) {
+    var t = rows.length ? new Date(rows[rows.length - 1].ts).getTime() : 0;
+    return rows.length >= 20000 ? '<div class="hnota"><b>Son muchos registros: se muestran hasta el ' + hhmm(t, true) + '.</b> Elegí un período más corto para ver el resto.</div>' : '';
+  }
+  /* medida real de cada gráfico, para que la letra no se agrande ni se achique con el tamaño de la tarjeta */
+  function dimG(cols, alto) { var c = $('hCont'); if (!c) return null; var cs = getComputedStyle(c), w = c.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight); return { w: Math.max(250, Math.floor((w - (cols - 1) * 10) / cols) - 16), h: alto }; }
+  function colsG() { return PER.max && window.innerWidth >= 900 ? 2 : 1; }
+  function altoG() { return PER.max && window.innerWidth >= 900 ? 230 : 190; }
+  function ponerMax() {
+    var p = document.querySelector('.hpanel'), b = $('hMax'); if (!p || !b) return;
+    p.className = 'hpanel' + (PER.max ? ' max' : ''); b.innerHTML = PER.max ? IC_MIN : IC_MAX; b.title = PER.max ? 'Achicar' : 'Maximizar'; b.setAttribute('aria-label', b.title);
+  }
+  var IC_MAX = '<svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg>', IC_MIN = '<svg viewBox="0 0 24 24"><path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg>';
+  function repintarHoja() { var c = $('hCont'); if (!hojaPinta || !c) return; var y = c.scrollTop; hojaPinta(); c.scrollTop = y; }
+  function ampliar(id) {
+    var D = tipsDatos[id], h = $('hoja'); if (!D || !h) return; cerrarAmpl();
+    var d = document.createElement('div'); d.id = 'gAmpl'; h.appendChild(d); grafMax = id;
+    DIMG = { w: Math.max(250, d.clientWidth - 48), h: Math.max(170, Math.min(d.clientHeight - 90, Math.round((d.clientWidth - 48) * 1.15))) };
+    try { d.innerHTML = grafico.apply(null, D.args); } finally { DIMG = null; }
+    d.querySelector('.gamp').outerHTML = '<button class="gamp" id="gCerrar" aria-label="Cerrar gráfico" title="Cerrar">✕</button>'; $('gCerrar').onclick = cerrarAmpl;
+    d.onclick = function (e) { if (e.target === d) cerrarAmpl(); };
+    atarTips(d);
+  }
+  function cerrarAmpl() { var d = $('gAmpl'); grafMax = null; if (d) d.parentNode.removeChild(d); }
+  var tRes = null, anchoR = window.innerWidth, altoR = window.innerHeight;
+  window.addEventListener('resize', function () {
+    clearTimeout(tRes); tRes = setTimeout(function () {
+      if (window.innerWidth === anchoR && window.innerHeight === altoR) return;
+      var g = grafMax, w = window.innerWidth !== anchoR; anchoR = window.innerWidth; altoR = window.innerHeight;
+      if (g != null) ampliar(g); if (w && g == null) repintarHoja();
+    }, 200);
+  });
+  window.addEventListener('keydown', function (e) { if (e.key !== 'Escape' || !$('hoja') || $('hoja').className !== 'on') return; if ($('gAmpl')) cerrarAmpl(); else cerrarHoja(); });
+  function abrirHoja(titulo, html, per) {
+    hojaPinta = null; grafMax = null; if (html && per) html = perHtml() + html;
     var sh = $('hoja'); if (!sh) { sh = document.createElement('div'); sh.id = 'hoja'; document.body.appendChild(sh); }
-    sh.innerHTML = '<div class="hfondo"></div><div class="hpanel"><div class="hcab"><b id="hTit"></b><button id="hCerrar" aria-label="Cerrar">✕</button></div><div class="hcont" id="hCont"></div></div>';
+    sh.innerHTML = '<div class="hfondo"></div><div class="hpanel"><div class="hcab"><b id="hTit"></b>' + (per ? '<button id="hMax"></button>' : '') + '<button id="hCerrar" aria-label="Cerrar">✕</button></div><div class="hcont" id="hCont"></div></div>';
     $('hTit').textContent = titulo; $('hCont').innerHTML = html; sh.className = 'on'; document.body.style.overflow = 'hidden';
     sh.querySelector('.hfondo').onclick = cerrarHoja; $('hCerrar').onclick = cerrarHoja;
+    if (per) { ponerMax(); $('hMax').onclick = function () { PER.max = !PER.max; ponerMax(); repintarHoja(); }; perAtar(per); }
   }
-  function cerrarHoja() { var sh = $('hoja'); if (sh) { sh.className = ''; sh.innerHTML = ''; } document.body.style.overflow = ''; }
+  function cerrarHoja() { hojaPinta = null; grafMax = null; var sh = $('hoja'); if (sh) { sh.className = ''; sh.innerHTML = ''; } document.body.style.overflow = ''; }
   function valGlobal(datos, c) {
     if (DERIV[c]) {
       var G = MIDEP === 'todos' ? (datos || {}).global : null, t = { total: 0, fgw: 0, fnodo: 0 }, hay = false;
@@ -737,39 +811,33 @@ h2{color:#0a2450}
     Array.prototype.forEach.call(c.querySelectorAll('[data-lf]'), function (b) { b.onclick = function () { var pp = b.getAttribute('data-lf').split('|'); cerrarHoja(); if (pp[0] !== actual) irA(pp[0]); setTimeout(function () { abrirPozo(pp[1]); }, 400); }; });
   }
   function abrirFallas(tipo, deps, base, tit) { hoja.m = null; abrirHoja((tipo ? 'Falla ' + ALM[tipo] : 'Sin comunicación') + ' · ' + tit, ''); ponerLista(tipo, deps, base); }
-  function abrirMetrica(m) {
-    hoja.m = m; var M = MET[m];
-    abrirHoja(M.t, '<div class="chips" id="hjChips">' + [[1, '1 h'], [6, '6 h'], [12, '12 h'], [24, '24 h'], [168, '7 días']].map(function (c) { return '<button class="ch' + (hoja.horas === c[0] ? ' on' : '') + '" data-hh="' + c[0] + '">' + c[1] + '</button>'; }).join('') + '</div><div id="hjCuerpo"><div class="vacio">Cargando…</div></div>');
+  function abrirMetrica(m, mismo) {
+    hoja.m = m; var M = MET[m]; if (!mismo) perReset();
+    abrirHoja(M.t, '<div id="hjCuerpo"><div class="vacio">Cargando…</div></div>', function () { abrirMetrica(m, true); });
     if (TIPOF[m] != null) ponerLista(TIPOF[m], DEPS(), null);
-    Array.prototype.forEach.call(document.querySelectorAll('[data-hh]'), function (b) { b.onclick = function () { hoja.horas = +b.getAttribute('data-hh'); abrirMetrica(m); }; });
-    var hasta = Date.now(), desde = hasta - hoja.horas * 36e5;
-    rango(VG, desde, hasta).then(function (rows) { if (hoja.m !== m || !$('hjCuerpo')) return; cuerpoMetrica(m, rows, desde, hasta); })
-      .catch(function (e) { if ($('hjCuerpo')) $('hjCuerpo').innerHTML = '<div class="vacio">' + esc(traducir(e)) + '</div>'; });
-  }
-  function resumen(pts, dec, u) {
-    var v = pts.filter(function (p) { return p[1] != null; }); if (!v.length) return '';
-    var mn = v[0], mx = v[0], s = 0; v.forEach(function (p) { if (p[1] < mn[1]) mn = p; if (p[1] > mx[1]) mx = p; s += p[1]; });
-    var act = v[v.length - 1];
-    function c(t, val, sub) { return '<div class="rs"><span>' + t + '</span><b>' + f1(val, dec) + ' <small>' + u + '</small></b>' + (sub ? '<em>' + sub + '</em>' : '') + '</div>'; }
-    return '<div class="rss">' + c('Actual', act[1], hhmm(act[0])) + c('Mínimo', mn[1], hhmm(mn[0], true)) + c('Máximo', mx[1], hhmm(mx[0], true)) + c('Promedio', s / v.length, '') + '</div>';
+    var hasta = PER.hasta, desde = PER.desde, nP = ++PER.n;
+    rango(VG, desde, hasta).then(function (rows) { if (nP !== PER.n || !$('hjCuerpo')) return; hojaPinta = function () { cuerpoMetrica(m, rows, desde, hasta); }; hojaPinta(); })
+      .catch(function (e) { if (nP === PER.n && $('hjCuerpo')) $('hjCuerpo').innerHTML = '<div class="vacio">' + esc(traducir(e)) + '</div>'; });
   }
   function cuerpoMetrica(m, rows, desde, hasta) {
-    tipsDatos = tipsDatos || [];
-    var nota = '<div class="hnota">' + rows.length + ' registros. Hay datos solo de los momentos en que la PC del trabajo estuvo enviando.</div>';
-    if (!rows.length) { $('hjCuerpo').innerHTML = nota + '<div class="vacio">No hay registros en ese período.</div>'; return; }
+    tipsDatos = []; DIMG = dimG(m === 'pozos' ? colsG() : 1, m === 'pozos' ? altoG() : PER.max ? 300 : 230);
+    var nota = '<div class="hnota">' + rows.length + ' registros. Hay datos solo de los momentos en que la PC del trabajo estuvo enviando.</div>' + perNota(rows);
+    if (!rows.length) { DIMG = null; $('hjCuerpo').innerHTML = nota + '<div class="vacio">No hay registros en ese período.</div>'; return; }
     function ptsG(c) { return rows.map(function (r) { return [new Date(r.ts).getTime(), valGlobal(r.datos, c)]; }); }
     var h = nota;
     if (m === 'pozos') {
+      h += '<div class="grs">';
       ['marcha', 'parados', 'caudal', 'presion'].forEach(function (c) {
         var M = MET[c], pts = ptsG(c);
-        h += '<h2>' + M.t + '</h2>' + resumen(pts, M.dec, M.u) + grafico([{ nom: 'Total', col: M.col, pts: pts }], M.t, M.u, desde, hasta, M.dec, M.esc);
+        h += grafico([{ nom: 'Total', col: M.col, pts: pts }], M.t, M.u, desde, hasta, M.dec, M.esc);
       });
+      h += '</div>';
     } else {
       var M = MET[m], pts = ptsG(m);
       var series = [{ nom: m === 'presion' ? 'Promedio' : 'Total', col: '#0b3c6f', pts: pts }].concat(DEPS().map(function (k) {
         return { nom: INFO[k].nom, col: LDEP[k], pts: rows.map(function (r) { return [new Date(r.ts).getTime(), valDe((r.datos || {})[k], m)]; }) };
       }));
-      h += resumen(pts, M.dec, M.u) + grafico(series, M.t, M.u, desde, hasta, M.dec, M.esc);
+      h += grafico(series, M.t, M.u, desde, hasta, M.dec, M.esc);
       h += '<h2>Por departamento</h2><div class="rss">' + DEPS().map(function (k) {
         var v = rows.map(function (r) { return valDe((r.datos || {})[k], m); }).filter(function (x) { return x != null; });
         var a = v[0], b = v[v.length - 1], d = a == null || b == null ? null : Math.round((b - a) * 10) / 10;
@@ -781,7 +849,7 @@ h2{color:#0a2450}
         if (cP && vP != null) h = h.replace(nota, nota + '<div class="dsp g"><span>' + (esF ? 'Falla en el período (por tiempo)' : 'Disponibilidad en el período (por tiempo)') + '</span><b style="color:' + cfP(vP) + '">' + fP(vP) + '</b><div class="dspb"><i style="width:' + Math.max(1, vP) + '%;background:' + cfP(vP) + '"></i></div><small>' + (esF ? '% de pozos con esa falla' : 'Pozos sin falla sobre el total') + ', ponderado por el tiempo. Los gráficos muestran el valor de cada momento.</small></div>');
         var cs = m === 'dgw' ? ['fgw'] : m === 'dnodo' ? ['fnodo'] : m === 'dpme' ? ['fpme'] : ['fgw', 'fnodo', 'fpme'], NM = { fgw: 'Falla gateway', fnodo: 'Falla nodo', fpme: 'Falla PME' };
         var sF = rows.map(function (r) { var t = new Date(r.ts).getTime(), n = 0, hay = false; cs.forEach(function (c) { var v2 = valGlobal(r.datos, c); if (v2 != null) { n += v2; hay = true; } }); return [t, hay ? n : null]; });
-        h += '<h2>' + (cs.length > 1 ? 'Pozos sin comunicación' : 'Cantidad de pozos') + '</h2>' + resumen(sF, 0, 'pozos') + grafico([{ nom: 'Total', col: '#d64545', pts: sF }], 'Pozos con ' + (cs.length > 1 ? 'falla de comunicación' : NM[cs[0]].replace('Falla', 'falla')), 'pozos', desde, hasta, 0, true);
+        h += '<h2>' + (cs.length > 1 ? 'Pozos sin comunicación' : 'Cantidad de pozos') + '</h2>' + grafico([{ nom: 'Total', col: '#d64545', pts: sF }], 'Pozos con ' + (cs.length > 1 ? 'falla de comunicación' : NM[cs[0]].replace('Falla', 'falla')), 'pozos', desde, hasta, 0, true);
         var evc = [];
         for (var jj = 1; jj < rows.length; jj++) {
           var pp = rows[jj - 1], qq = rows[jj], tqq = new Date(qq.ts).getTime();
@@ -805,31 +873,35 @@ h2{color:#0a2450}
         h += '<h2>Cambios</h2><div class="evs">' + listaEventos(ev, hasta - desde > 864e5, function (e) { return '<span class="dp" style="border-color:' + LDEP[e.k] + ';color:' + LDEP[e.k] + '">' + INFO[e.k].nom + '</span>'; }) + '</div>';
       }
     }
-    $('hjCuerpo').innerHTML = h; atarTips();
+    DIMG = null; $('hjCuerpo').innerHTML = h; atarTips($('hjCuerpo'));
   }
-  var hojaPz = { pz: null, horas: 6 };
-  function abrirPozo(pz) {
-    hojaPz.pz = pz; var pant = actual;
-    abrirHoja(pz + ' · ' + pant.split(' - ').slice(2).join(' - ') + ' (' + codigoDe(pant) + ')', '<div class="chips">' + [[1, '1 h'], [6, '6 h'], [12, '12 h'], [24, '24 h'], [168, '7 días']].map(function (c) { return '<button class="ch' + (hojaPz.horas === c[0] ? ' on' : '') + '" data-hp="' + c[0] + '">' + c[1] + '</button>'; }).join('') + '</div><div id="hjCuerpo"><div class="vacio">Cargando…</div></div>');
-    Array.prototype.forEach.call(document.querySelectorAll('[data-hp]'), function (b) { b.onclick = function () { hojaPz.horas = +b.getAttribute('data-hp'); abrirPozo(pz); }; });
-    var hasta = Date.now(), desde = hasta - hojaPz.horas * 36e5;
+  var hojaPz = { pz: null };
+  function abrirPozo(pz, mismo) {
+    hojaPz.pz = pz; var pant = actual; if (!mismo) perReset();
+    abrirHoja(pz + ' · ' + pant.split(' - ').slice(2).join(' - ') + ' (' + codigoDe(pant) + ')', '<div id="hjCuerpo"><div class="vacio">Cargando…</div></div>', function () { abrirPozo(pz, true); });
+    var hasta = PER.hasta, desde = PER.desde, nP = ++PER.n;
     Promise.all([rango(pant, desde, hasta), previa(pant, desde)]).then(function (r) {
-      if (hojaPz.pz !== pz || !$('hjCuerpo')) return;
+      if (nP !== PER.n || !$('hjCuerpo')) return;
+      hojaPinta = function () { cuerpoPozo(pz, pant, r, desde, hasta); }; hojaPinta();
+    }).catch(function (e) { if (nP === PER.n && $('hjCuerpo')) $('hjCuerpo').innerHTML = '<div class="vacio">' + esc(traducir(e)) + '</div>'; });
+  }
+  function cuerpoPozo(pz, pant, r, desde, hasta) {
+      tipsDatos = [];
       var rows = r[0].filter(function (o) { return ((o.datos || {}).pozos || {})[pz]; }), prev = r[1] && ((r[1].datos || {}).pozos || {})[pz] ? r[1] : null;
-      var nota = '<div class="hnota">' + rows.length + ' registros. Esta pantalla tiene datos solo de los momentos en que estuvo abierta en la PC del trabajo (o en el recorrido automático).</div>';
+      var nota = '<div class="hnota">' + rows.length + ' registros. Esta pantalla tiene datos solo de los momentos en que estuvo abierta en la PC del trabajo (o en el recorrido automático).</div>' + perNota(r[0]);
       if (!rows.length) { $('hjCuerpo').innerHTML = nota + '<div class="vacio">No hay registros de este pozo en ese período.</div>'; return; }
       function v(o, i) { var x = ((o.datos || {}).pozos || {})[pz]; return x && x[i] != null ? x[i] : null; }
       function pts(i) { return rows.map(function (o) { return [new Date(o.ts).getTime(), v(o, i)]; }); }
       var ult = rows[rows.length - 1], e = v(ult, 0) || 0, al = v(ult, 4) || 0;
       cargarDisp(pant, function () { var el = document.getElementById('dspHoja'); if (el && hojaPz.pz === pz) el.innerHTML = barraDisp(dispDe(pant, pz), true); });
-      var h = nota + '<div id="dspHoja">' + barraDisp(dispDe(pant, pz), true) + '</div><div class="rss"><div class="rs"><span>Estado actual</span><b style="color:' + EST_COL[e] + '">' + esc(txE(e, v(ult, 7))) + '</b><em>' + hhmm(new Date(ult.ts).getTime(), true) + '</em></div><div class="rs"><span>Alarma</span><b style="color:' + (al ? '#c0392b' : '#0b3c6f') + ';font-size:16px">' + (al ? txAl(al) : 'Sin alarmas') + '</b></div></div>';
+      var h = nota + '<div id="dspHoja">' + barraDisp(dispDe(pant, pz), true) + '</div><div class="rss"><div class="rs"><span>' + (Date.now() - hasta > 10 * 60000 ? 'Estado al final del período' : 'Estado actual') + '</span><b style="color:' + EST_COL[e] + '">' + esc(txE(e, v(ult, 7))) + '</b><em>' + hhmm(new Date(ult.ts).getTime(), true) + '</em></div><div class="rs"><span>Alarma</span><b style="color:' + (al ? '#c0392b' : '#0b3c6f') + ';font-size:16px">' + (al ? txAl(al) : 'Sin alarmas') + '</b></div></div>';
       var tMarcha = 0, tTot = 0;
       for (var j = 0; j < rows.length; j++) { var t0 = new Date(rows[j].ts).getTime(), t1 = j + 1 < rows.length ? new Date(rows[j + 1].ts).getTime() : Math.min(hasta, Date.now()); if (t1 - t0 > GAPH) t1 = t0 + 2 * 60000; tTot += t1 - t0; if (v(rows[j], 0) === 1) tMarcha += t1 - t0; }
       if (tTot) h += '<div class="hnota">En marcha el <b>' + Math.round(tMarcha * 100 / tTot) + '%</b> del tiempo registrado en el período.</div>';
-      h += '<div class="grs">' + franjas(rows, [pz], desde, hasta);
+      DIMG = dimG(1, 0); h += '<div class="grs">' + franjas(rows, [pz], desde, hasta); DIMG = dimG(colsG(), altoG());
       [[1, 'Presión', 'mca', 2, '#1565c0'], [2, 'Caudal', 'm³/h', 0, '#0f7fb5'], [6, 'Corriente promedio', 'A', 1, '#6a4ce2'], [5, 'Tensión promedio', 'V', 0, '#f47230'], [3, 'Volumen de cloro', 'l', 0, '#00b894']].forEach(function (c) {
         var p = pts(c[0]); if (!p.some(function (x) { return x[1] != null; })) return;
-        h += resumen(p, c[3], c[2]) + grafico([{ nom: pz, col: c[4], pts: p }], c[1], c[2], desde, hasta, c[3]);
+        h += grafico([{ nom: pz, col: c[4], pts: p }], c[1], c[2], desde, hasta, c[3]);
       });
       h += '</div>';
       var ev = [], base = prev ? [prev].concat(rows) : rows;
@@ -841,8 +913,7 @@ h2{color:#0a2450}
       }
       ev.reverse();
       h += '<h2>Cambios</h2>' + listaCats(ev, hasta - desde > 864e5, function () { return ''; });
-      $('hjCuerpo').innerHTML = h; atarTips();
-    }).catch(function (e) { if ($('hjCuerpo')) $('hjCuerpo').innerHTML = '<div class="vacio">' + esc(traducir(e)) + '</div>'; });
+      DIMG = null; $('hjCuerpo').innerHTML = h; atarTips($('hjCuerpo'));
   }
   function abrirDepto(k) {
     var bases = DEP_BASES[k] || [];
@@ -1341,7 +1412,7 @@ h2{color:#0a2450}
     atarTips();
   }
   function franjas(todas, pozos, desde, hasta) {
-    var W = 420, L = 56, R = 10, rowH = 20, pw = W - L - R, H = pozos.length * rowH + 26, s = '', largo = hasta - desde > 864e5;
+    var W = DIMG ? DIMG.w : 420, L = 56, R = 10, rowH = 20, pw = W - L - R, H = pozos.length * rowH + 26, s = '', largo = hasta - desde > 864e5;
     function X(t) { return L + Math.max(0, Math.min(1, (t - desde) / (hasta - desde))) * pw; }
     pozos.forEach(function (pz, i) {
       var y = 4 + i * rowH; s += '<text x="' + (L - 6) + '" y="' + (y + 12) + '" text-anchor="end" class="lb" fill="#12304f">' + esc(pz) + '</text><rect x="' + L + '" y="' + y + '" width="' + pw + '" height="14" rx="3" fill="#f2f5f8"/>';
@@ -1356,11 +1427,11 @@ h2{color:#0a2450}
     });
     [0, 0.5, 1].forEach(function (p) { var tt = desde + (hasta - desde) * p; s += '<text x="' + X(tt) + '" y="' + (H - 4) + '" text-anchor="' + (p === 0 ? 'start' : p === 1 ? 'end' : 'middle') + '" class="ax">' + hhmm(tt, largo) + '</text>'; });
     var ley = '<div class="leg">' + [1, 2, 3, 0].map(function (c) { return '<span><i style="background:' + EST_COL[c] + '"></i>' + EST_TX[c] + '</span>'; }).join('') + '</div>';
-    return '<div class="gr"><div class="grt">Estado de cada pozo</div>' + ley + '<svg viewBox="0 0 ' + W + ' ' + H + '">' + s + '</svg></div>';
+    return '<div class="gr gfr"><div class="grt">' + (pozos.length > 1 ? 'Estado de cada pozo' : 'Estado') + '</div>' + ley + '<svg viewBox="0 0 ' + W + ' ' + H + '">' + s + '</svg></div>';
   }
-  var tipsDatos = [];
+  var tipsDatos = [], DIMG = null;
   function grafico(series, titulo, unidad, desde, hasta, dec, escalon) {
-    var W = 420, H = 230, L = 38, R = 92, T = 12, B = 24, pw = W - L - R, ph = H - T - B, max = 0;
+    var W = DIMG ? DIMG.w : 420, H = DIMG ? DIMG.h : 230, L = 38, R = 92, T = 12, B = 24, pw = W - L - R, ph = H - T - B, max = 0;
     series.forEach(function (sr) { sr.pts.forEach(function (p) { if (p[1] != null && p[1] > max) max = p[1]; }); });
     max = max <= 0 ? 1 : max * 1.12;
     var paso = Math.pow(10, Math.floor(Math.log(max / 4) / Math.LN10)), nice = [1, 2, 2.5, 5, 10].filter(function (m) { return paso * m >= max / 4; })[0] * paso;
@@ -1369,7 +1440,8 @@ h2{color:#0a2450}
     function X(t) { return L + (t - desde) / (hasta - desde) * pw; } function Y(v) { return T + ph - v / max * ph; }
     var s = '', largo = hasta - desde > 864e5;
     for (var g = 0; g <= max + 1e-9; g += nice) s += '<line x1="' + L + '" x2="' + (L + pw) + '" y1="' + Y(g) + '" y2="' + Y(g) + '" stroke="#e3edf6"/><text x="' + (L - 5) + '" y="' + (Y(g) + 4) + '" text-anchor="end" class="ax">' + f1(g, nice < 1 ? 1 : 0) + '</text>';
-    for (var i = 0; i <= 3; i++) { var tt = desde + (hasta - desde) * i / 3; s += '<text x="' + X(tt) + '" y="' + (H - 5) + '" text-anchor="' + (i === 0 ? 'start' : i === 3 ? 'end' : 'middle') + '" class="ax">' + hhmm(tt, largo) + '</text>'; }
+    var nx = Math.max(largo ? 2 : 3, Math.min(8, Math.floor(pw / (largo ? 110 : 90)))); if (!DIMG) nx = 3;
+    for (var i = 0; i <= nx; i++) { var tt = desde + (hasta - desde) * i / nx; s += '<text x="' + X(tt) + '" y="' + (H - 5) + '" text-anchor="' + (i === 0 ? 'start' : i === nx ? 'end' : 'middle') + '" class="ax">' + hhmm(tt, largo) + '</text>'; }
     var fin = [];
     series.forEach(function (sr) {
       var d = '', prev = null, ult = null, pun = [];
@@ -1385,14 +1457,17 @@ h2{color:#0a2450}
     for (var lim = T + ph + 4, k = fin.length - 1; k >= 0; k--) { if (fin[k].y > lim) fin[k].y = lim; lim = fin[k].y - 15; }
     fin.forEach(function (f) { s += '<text x="' + (L + pw + 6) + '" y="' + (f.y + 4) + '" class="lb" fill="#12304f"><tspan fill="' + f.c + '">●</tspan> ' + esc(f.n) + ' ' + f1(f.v, dec) + '</text>'; });
     s += '<line class="cx" x1="0" x2="0" y1="' + T + '" y2="' + (T + ph) + '" stroke="#7d93ab" stroke-dasharray="3 3" style="display:none"/><rect class="hit" x="' + L + '" y="' + T + '" width="' + pw + '" height="' + ph + '" fill="transparent"/>';
-    var id = tipsDatos.length; tipsDatos.push({ series: series, desde: desde, hasta: hasta, dec: dec, L: L, pw: pw, W: W });
-    return '<div class="gr" data-tip="' + id + '"><div class="grt">' + titulo + ' <span>' + unidad + '</span></div><svg viewBox="0 0 ' + W + ' ' + H + '">' + s + '</svg><div class="tip"></div></div>';
+    var id = tipsDatos.length; tipsDatos.push({ series: series, desde: desde, hasta: hasta, dec: dec, L: L, pw: pw, W: W, args: [series, titulo, unidad, desde, hasta, dec, escalon] });
+    return '<div class="gr" data-tip="' + id + '"><div class="grt">' + titulo + ' <span>' + unidad + '</span>' + (DIMG ? '<button class="gamp" data-amp="' + id + '" title="Ampliar" aria-label="Ampliar gráfico">' + IC_AMP + '</button>' : '') + '</div><svg viewBox="0 0 ' + W + ' ' + H + '">' + s + '</svg><div class="tip"></div></div>';
   }
-  function atarTips() {
-    Array.prototype.forEach.call(document.querySelectorAll('[data-tip]'), function (g) {
+  var IC_AMP = '<svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/></svg>';
+  function atarTips(en) {
+    en = en || document;
+    Array.prototype.forEach.call(en.querySelectorAll('[data-amp]'), function (b) { b.onclick = function () { ampliar(+b.getAttribute('data-amp')); }; });
+    Array.prototype.forEach.call(en.querySelectorAll('[data-tip]'), function (g) {
       var D = tipsDatos[+g.getAttribute('data-tip')]; if (!D) return;
       var svg = g.querySelector('svg'), tip = g.querySelector('.tip'), cx = g.querySelector('.cx'), hit = g.querySelector('.hit');
-      var ts = []; D.series.forEach(function (sr) { sr.pts.forEach(function (p) { if (p[1] != null) ts.push(p[0]); }); }); ts = ts.filter(function (t, i, a) { return a.indexOf(t) === i; }).sort(function (a, b) { return a - b; });
+      var ts = []; D.series.forEach(function (sr) { sr.pts.forEach(function (p) { if (p[1] != null) ts.push(p[0]); }); }); ts = ts.sort(function (a, b) { return a - b; }).filter(function (t, i, a) { return !i || a[i - 1] !== t; });
       if (!ts.length) return;
       function mover(e) {
         var r = svg.getBoundingClientRect(), sx = (e.clientX - r.left) * D.W / r.width, t = D.desde + (sx - D.L) / D.pw * (D.hasta - D.desde), best = ts[0];
@@ -1417,7 +1492,6 @@ h2{color:#0a2450}
   $('salir').onclick = function () { if (confirm('¿Cerrar sesión?')) { S = { url: S.url, key: S.key, usuario: S.usuario }; guardar(); pantallaLogin(); } };
   if (URLB && KEY && S.refresh) iniciar(); else pantallaLogin();
 })();
-
 </script>
 </body>
 </html>
