@@ -330,6 +330,9 @@ h2{color:#0a2450}
 .msg2{display:grid;gap:8px;margin-bottom:8px}.msg2 .rs{padding:9px 12px}.msg2 .rs>span{justify-content:space-between}.msg2 .rs>b{font-size:21px}.msd{font-style:normal;color:#1565c0;font-weight:600;font-size:12px}.msv{color:#4a6584;font-size:13px}.msg2 .rs b.msq{font-size:16px;color:#5b7490;display:block}.msn{color:#4a6584;font-size:12px}
 .msb{display:flex;align-items:stretch;height:56px;margin-top:6px;border-bottom:1px solid #d5e3ef;touch-action:pan-y}.msb i{flex:1;display:flex;align-items:flex-end;padding:0 1px;min-width:0;border-radius:3px 3px 0 0}.msb u{display:block;width:100%;border-radius:2px 2px 0 0;pointer-events:none}.msb .sel{background:#dcebfa}.mse{display:flex;justify-content:space-between;font-size:11px;color:#6b829a;margin-top:2px}.tip small{color:#4a6584;font-size:11px}
 @media (min-width:700px){.r3{grid-template-columns:1.6fr 1fr 1fr}.r3 #dspHoja{grid-column:auto}.msg2{grid-template-columns:repeat(2,minmax(0,1fr))}.msb{height:70px}}
+
+.etq{display:inline-block;min-width:22px;padding:0 3px;box-sizing:border-box;text-align:center;border-radius:5px;color:#fff;font-size:11px;font-weight:700;font-style:normal;line-height:17px}
+.tri .tm{display:flex;align-items:center;gap:6px;white-space:nowrap;min-width:0}
 </style>
 </head>
 <body>
@@ -924,7 +927,7 @@ h2{color:#0a2450}
         var tri = c[0] === 5 ? 8 : c[0] === 6 ? 9 : 0, pri = tri ? rows.filter(function (o) { return o.datos.pozos[pz][tri]; })[0] : null;
         if (!pri) { h += grafico([{ nom: tri ? 'Prom.' : pz, col: c[4], pts: p }], c[1], c[2], desde, hasta, c[3], false, !!tri); return; }
         /* las tres lecturas; lo registrado antes de la v64 solo tiene el promedio y va en gris */
-        var t3 = new Date(pri.ts).getTime(), S = [0, 1, 2].map(function (n) { return { nom: (tri === 8 ? 'Tens. ' : 'Corr. ') + (n + 1), col: ['#c0392b', '#1565c0', '#0a8f5b'][n], pts: pts(tri, n).filter(function (x) { return x[0] >= t3; }) }; });
+        var t3 = new Date(pri.ts).getTime(), S = [0, 1, 2].map(function (n) { return { nom: (tri === 8 ? 'V' : 'A') + (n + 1), et: true, col: COL3[n], pts: pts(tri, n).filter(function (x) { return x[0] >= t3; }) }; });
         var pv = p.filter(function (x) { return x[0] < t3; }), hayP = pv.some(function (x) { return x[1] != null; });
         if (hayP) S.unshift({ nom: 'Promedio', col: '#8796a6', pts: pv, sinRot: true });
         h += grafico(S, c[1].replace(' promedio', ''), c[2] + (hayP ? ' · en gris, el promedio hasta el ' + hhmm(t3, true) : ''), desde, hasta, c[3], false, true);
@@ -1334,7 +1337,9 @@ h2{color:#0a2450}
 
   /* ---------- pantallas de pozos (tabla) ---------- */
   var tFiltro = 'todos', tBusca = '';
-  function pozosDe(D) { var P = D.pozos || {}; return Object.keys(P).sort().map(function (k) { var v = P[k] || []; return { pozo: k, e: v[0] || 0, presion: v[1], caudal: v[2], cloro: v[3], al: v[4] || 0, tension: v[5], corriente: v[6], raw: v[7] || null }; }); }
+  var COL3 = ['#c0392b', '#1565c0', '#0a8f5b'];
+  function etq(L, i) { return '<i class="etq" style="background:' + COL3[i] + '">' + L + (i + 1) + '</i>'; }
+  function pozosDe(D) { var P = D.pozos || {}; return Object.keys(P).sort().map(function (k) { var v = P[k] || []; return { pozo: k, e: v[0] || 0, presion: v[1], caudal: v[2], cloro: v[3], al: v[4] || 0, tension: v[5], corriente: v[6], raw: v[7] || null, t3: v[8] || null, c3: v[9] || null }; }); }
   function pintarTabla(D) {
     var pD = actual; cargarDisp(pD, function () { if (actual === pD && vista === 'vivo' && ultimo && tipoDe(ultimo.datos) === 'tabla') pintarTabla(ultimo.datos); });
     var F = pozosDe(D), nM = 0, nP = 0, nA = 0, q = 0, ps = 0, np = 0;
@@ -1345,6 +1350,14 @@ h2{color:#0a2450}
       if (b && f.pozo.toLowerCase().indexOf(b) < 0) return false;
       return tFiltro === 'todos' || (tFiltro === 'cambio' ? !!cambioReciente(actual, f.pozo) : tFiltro === 'alarma' ? f.al > 0 : tFiltro === 'marcha' ? f.e === 1 : f.e === 2);
     });
+    /* las tres lecturas (V1 V2 V3 / A1 A2 A3); si la PC todavía manda solo el promedio, se muestra el promedio */
+    function tres(L, a, u, dec) { return '<div class="tms tri">' + a.map(function (x, i) { return '<div class="tm">' + etq(L, i) + '<b>' + f1(x, dec) + '<small>' + u + '</small></b></div>'; }).join('') + '</div>'; }
+    function elec(f) {
+      if (f.t3 && f.c3) return tres('V', f.t3, 'V', 0) + tres('A', f.c3, 'A', 1);
+      if (f.t3) return tres('V', f.t3, 'V', 0) + (f.corriente == null ? '' : '<div class="tms dos">' + met('Corriente prom.', f.corriente, 'A', 1) + '</div>');
+      if (f.c3) return (f.tension == null ? '' : '<div class="tms dos">' + met('Tensión prom.', f.tension, 'V') + '</div>') + tres('A', f.c3, 'A', 1);
+      return '<div class="tms dos">' + met('Tensión prom.', f.tension, 'V') + met('Corriente prom.', f.corriente, 'A', 1) + '</div>';
+    }
     function met(l, v, u, dec) { return '<div class="tm"><span>' + l + '</span><b>' + (v == null ? '–' : f1(v, dec)) + (v != null && u ? '<small>' + u + '</small>' : '') + '</b></div>'; }
     var cards = vis.map(function (f) {
       var ec = EST_COL[f.e], cr = cambioReciente(actual, f.pozo);
@@ -1352,7 +1365,7 @@ h2{color:#0a2450}
         (cr ? '<div class="pzc">🔔 Cambió ' + hhmm(cr.t) + ': ' + flecha(cr.de, cr.a, cr.rde, cr.ra) + '</div>' : '') +
         '<div class="pzh"><b>' + esc(f.pozo) + '</b><span class="est" style="background:' + ec + '22;color:' + (f.e === 2 ? '#8a5a00' : ec) + '">' + esc(txE(f.e, f.raw)) + '</span>' + '</div>' + (f.al ? camino(f.al) : '') + barraDisp(dispDe(actual, f.pozo)) +
         '<div class="tms">' + met('Presión', f.presion, 'mca', 2) + met('Caudal', f.caudal, 'm³/h') + met('Cloro', f.cloro, 'l') + '</div>' +
-        '<div class="tms dos">' + met('Tensión prom.', f.tension, 'V') + met('Corriente prom.', f.corriente, 'A', 1) + '</div><div class="pzv">Ver historial ›</div></div>';
+        elec(f) + '<div class="pzv">Ver historial ›</div></div>';
     }).join('');
     $('app').innerHTML = avisoViejo() + '<div class="kpis">' +
       kpi(ICO.pozo, '#e3f0fb', '#1565c0', 'Pozos', f1(F.length)) +
@@ -1477,10 +1490,14 @@ h2{color:#0a2450}
     var cmps = elegidos.map(function (p) {
       var e0 = v(ini, p, 0), e1 = v(fin, p, 0), a0 = v(ini, p, 4), a1 = v(fin, p, 4);
       function par(i, dec, u) { return '<tr><td>' + u + '</td><td>' + f1(v(ini, p, i), dec) + '</td><td><b>' + f1(v(fin, p, i), dec) + '</b></td></tr>'; }
+      function par3(i, ip, L, dec, u) {
+        var x = v(ini, p, i), y = v(fin, p, i); if (!x && !y) return par(ip, dec, u.replace(' [', ' prom. ['));
+        return [0, 1, 2].map(function (n) { return '<tr><td>' + etq(L, n) + ' ' + u + '</td><td>' + f1(x ? x[n] : null, dec) + '</td><td><b>' + f1(y ? y[n] : null, dec) + '</b></td></tr>'; }).join('');
+      }
       return '<div class="cmpd"><h4><i style="background:' + col[p] + '"></i>' + esc(p) + '</h4><table class="cmp"><tr><th></th><th>' + hhmm(new Date(ini.ts).getTime(), true) + '</th><th>' + hhmm(new Date(fin.ts).getTime(), true) + '</th></tr>' +
         '<tr><td>Estado</td><td>' + (e0 == null ? '–' : esc(txE(e0, v(ini, p, 7)))) + '</td><td class="' + (e0 != null && e1 !== e0 ? (e1 === 1 ? 'bien' : 'mal') : '') + '"><b>' + (e1 == null ? '–' : esc(txE(e1, v(fin, p, 7)))) + '</b></td></tr>' +
         '<tr><td>Alarma</td><td>' + (a0 == null ? '–' : a0 ? (ALM[a0] || a0) : 'No') + '</td><td class="' + (a1 ? 'mal' : a0 ? 'bien' : '') + '"><b>' + (a1 == null ? '–' : a1 ? (ALM[a1] || a1) : 'No') + '</b></td></tr>' +
-        par(1, 2, 'Presión [mca]') + par(2, 0, 'Caudal [m³/h]') + par(6, 1, 'Corriente [A]') + '</table></div>';
+        par(1, 2, 'Presión [mca]') + par(2, 0, 'Caudal [m³/h]') + par3(9, 6, 'A', 1, 'Corriente [A]') + par3(8, 5, 'V', 0, 'Tensión [V]') + '</table></div>';
     }).join('');
     var ev = [], base = histPrev ? [histPrev].concat(todas) : todas;
     for (var j = 1; j < base.length; j++) {
@@ -1495,8 +1512,17 @@ h2{color:#0a2450}
     ev.reverse();
     var lista = listaCats(ev, largo, function (e) { return '<span class="dp" style="border-color:' + col[e.k] + ';color:' + col[e.k] + '">' + esc(e.k) + '</span>'; });
     function serie(i) { return elegidos.map(function (p) { return { nom: p, col: col[p], pts: todas.map(function (o) { return [new Date(o.ts).getTime(), v(o, p, i)]; }) }; }); }
+    /* con un solo pozo elegido entran las tres líneas; con todos, el promedio de cada uno */
+    function graf3(i, ip, L, tit, dec) {
+      var p = elegidos[0], pri = todas.filter(function (o) { return v(o, p, i); })[0], t3 = pri ? new Date(pri.ts).getTime() : Infinity;
+      var pv = todas.filter(function (o) { return new Date(o.ts).getTime() < t3; }).map(function (o) { return [new Date(o.ts).getTime(), v(o, p, ip)]; }), hayP = pv.some(function (x) { return x[1] != null; });
+      if (!pri) return hayP ? grafico([{ nom: 'Prom.', col: '#6a4ce2', pts: pv }], tit + ' promedio', L, desde, hasta, dec, false, true) : '';
+      var S = [0, 1, 2].map(function (n) { return { nom: L + (n + 1), et: true, col: COL3[n], pts: todas.filter(function (o) { return new Date(o.ts).getTime() >= t3; }).map(function (o) { var x = v(o, p, i); return [new Date(o.ts).getTime(), x ? x[n] : null]; }) }; });
+      if (hayP) S.unshift({ nom: 'Promedio', col: '#8796a6', pts: pv, sinRot: true });
+      return grafico(S, tit, L + (hayP ? ' · en gris, el promedio hasta el ' + hhmm(t3, true) : ''), desde, hasta, dec, false, true);
+    }
     $('hCuerpo').innerHTML = nota + '<h2>Qué cambió</h2><div class="cmps">' + cmps + '</div><h2>Evolución</h2><div class="grs">' + franjas(todas, elegidos, desde, hasta) +
-      grafico(serie(1), 'Presión', 'mca', desde, hasta, 2) + grafico(serie(2), 'Caudal', 'm³/h', desde, hasta, 0) + grafico(serie(6), 'Corriente promedio', 'A', desde, hasta, 1) + '</div>' +
+      grafico(serie(1), 'Presión', 'mca', desde, hasta, 2) + grafico(serie(2), 'Caudal', 'm³/h', desde, hasta, 0) + (elegidos.length === 1 ? graf3(9, 6, 'A', 'Corriente', 1) + graf3(8, 5, 'V', 'Tensión', 0) : grafico(serie(6), 'Corriente promedio', 'A', desde, hasta, 1)) + '</div>' +
       '<h2>Cambios registrados</h2>' + lista;
     atarTips();
   }
@@ -1545,12 +1571,14 @@ h2{color:#0a2450}
         d += prev == null || p[0] - prev > GAPH ? 'M' + x.toFixed(1) + ' ' + y.toFixed(1) : escalon ? 'H' + x.toFixed(1) + 'V' + y.toFixed(1) : 'L' + x.toFixed(1) + ' ' + y.toFixed(1);
         prev = p[0]; ult = { y: y, v: p[1] };
       });
-      if (d) { s += '<path d="' + d + '" fill="none" stroke="' + sr.col + '" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>'; if (pun.length <= (ajust ? 3 : 80)) pun.forEach(function (q) { var c = q.split(','); s += '<circle cx="' + c[0] + '" cy="' + c[1] + '" r="2.5" fill="' + sr.col + '"/>'; }); if (!sr.sinRot) fin.push({ n: sr.nom, c: sr.col, y: ult.y, v: ult.v }); }
+      if (d) { s += '<path d="' + d + '" fill="none" stroke="' + sr.col + '" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>'; if (pun.length <= (ajust ? 3 : 80)) pun.forEach(function (q) { var c = q.split(','); s += '<circle cx="' + c[0] + '" cy="' + c[1] + '" r="2.5" fill="' + sr.col + '"/>'; }); if (!sr.sinRot) fin.push({ n: sr.nom, et: sr.et, c: sr.col, y: ult.y, v: ult.v }); }
     });
-    fin.sort(function (a, b) { return a.y - b.y; });
-    for (var j = 1; j < fin.length; j++) if (fin[j].y - fin[j - 1].y < 15) fin[j].y = fin[j - 1].y + 15;
-    for (var lim = T + ph + 4, k = fin.length - 1; k >= 0; k--) { if (fin[k].y > lim) fin[k].y = lim; lim = fin[k].y - 15; }
-    fin.forEach(function (f) { s += '<text x="' + (L + pw + 6) + '" y="' + (f.y + 4) + '" class="lb" fill="#12304f"><tspan fill="' + f.c + '">●</tspan> ' + esc(f.n) + ' ' + f1(f.v, dec) + '</text>'; });
+    fin.sort(function (a, b) { return a.y - b.y; }); var sepF = fin.length && fin[0].et ? 20 : 15;
+    for (var j = 1; j < fin.length; j++) if (fin[j].y - fin[j - 1].y < sepF) fin[j].y = fin[j - 1].y + sepF;
+    for (var lim = T + ph + 4, k = fin.length - 1; k >= 0; k--) { if (fin[k].y > lim) fin[k].y = lim; lim = fin[k].y - sepF; }
+    fin.forEach(function (f) {
+      if (f.et) { var ex = L + pw + 8; s += '<rect x="' + ex + '" y="' + (f.y - 9) + '" width="25" height="18" rx="5" fill="' + f.c + '"/><text x="' + (ex + 12.5) + '" y="' + (f.y + 4) + '" class="lb" text-anchor="middle" style="fill:#fff">' + esc(f.n) + '</text><text x="' + (ex + 31) + '" y="' + (f.y + 4) + '" class="lb" fill="#12304f">' + f1(f.v, dec) + '</text>'; return; }
+      s += '<text x="' + (L + pw + 6) + '" y="' + (f.y + 4) + '" class="lb" fill="#12304f"><tspan fill="' + f.c + '">●</tspan> ' + esc(f.n) + ' ' + f1(f.v, dec) + '</text>'; });
     s += '<line class="cx" x1="0" x2="0" y1="' + T + '" y2="' + (T + ph) + '" stroke="#7d93ab" stroke-dasharray="3 3" style="display:none"/><rect class="hit" x="' + L + '" y="' + T + '" width="' + pw + '" height="' + ph + '" fill="transparent"/>';
     var id = tipsDatos.length; tipsDatos.push({ series: series, desde: desde, hasta: hasta, dec: dec, L: L, pw: pw, W: W, args: [series, titulo, unidad, desde, hasta, dec, escalon, ajust] });
     return '<div class="gr" data-tip="' + id + '"><div class="grt">' + titulo + ' <span>' + unidad + '</span>' + (DIMG ? '<button class="gamp" data-amp="' + id + '" title="Ampliar" aria-label="Ampliar gráfico">' + IC_AMP + '</button>' : '') + '</div><svg viewBox="0 0 ' + W + ' ' + H + '">' + s + '</svg><div class="tip"></div></div>';
