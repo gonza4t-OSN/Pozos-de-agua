@@ -820,7 +820,7 @@ h2{color:#0a2450}
   }
   function abrirFallas(tipo, deps, base, tit) { hoja.m = null; abrirHoja((tipo ? 'Falla ' + ALM[tipo] : 'Sin comunicación') + ' · ' + tit, ''); ponerLista(tipo, deps, base); }
   function abrirMetrica(m, mismo) {
-    hoja.m = m; var M = MET[m]; if (!mismo) perReset();
+    hoja.m = m; var M = MET[m]; if (!mismo) { perReset(); PER.max = false; }
     abrirHoja(M.t, '<div id="hjCuerpo"><div class="vacio">Cargando…</div></div>', function () { abrirMetrica(m, true); });
     if (TIPOF[m] != null) ponerLista(TIPOF[m], DEPS(), null);
     var hasta = PER.hasta, desde = PER.desde, nP = ++PER.n;
@@ -885,7 +885,7 @@ h2{color:#0a2450}
   }
   var hojaPz = { pz: null };
   function abrirPozo(pz, mismo) {
-    hojaPz.pz = pz; var pant = actual; if (!mismo) { perReset(); MP2.off = 0; }
+    hojaPz.pz = pz; var pant = actual; if (!mismo) { perReset(); MP2.off = 0; PER.max = true; }
     abrirHoja(pz + ' · ' + pant.split(' - ').slice(2).join(' - ') + ' (' + codigoDe(pant) + ')', '<div id="hjCuerpo"><div class="vacio">Cargando…</div></div>', function () { abrirPozo(pz, true); });
     var hasta = PER.hasta, desde = PER.desde, nP = ++PER.n;
     Promise.all([rango(pant, desde, hasta), previa(pant, desde)]).then(function (r) {
@@ -900,9 +900,9 @@ h2{color:#0a2450}
       if (!rows.length) { $('hjCuerpo').innerHTML = nota + '<div id="mesPz"></div><div class="vacio">No hay registros de este pozo en ese período.</div>'; pedirMes(pant, pz); return; }
       function v(o, i) { var x = ((o.datos || {}).pozos || {})[pz]; return x && x[i] != null ? x[i] : null; }
       /* sin comunicación se mantiene el último dato transmitido (3.er valor = true); la falla PME solo afecta tensión y corriente */
-      function pts(i) {
+      function pts(i, j) {
         var out = [], u = null, tu = desde, fin = Math.min(hasta, Date.now());
-        function vale(o) { var x = ((o.datos || {}).pozos || {})[pz] || [], al = x[4] || 0; return x[i] == null || !comOk(x) || al === 1 || al === 2 || (al === 3 && (i === 5 || i === 6)) ? null : x[i]; }
+        function vale(o) { var x = ((o.datos || {}).pozos || {})[pz] || [], al = x[4] || 0; var w = j == null ? x[i] : x[i] ? x[i][j] : null; return w == null || !comOk(x) || al === 1 || al === 2 || (al === 3 && (i === 5 || i === 6 || i === 8 || i === 9)) ? null : w; }
         function puente(t) { if (u == null) return; for (var y = tu + 30 * 60000; y < t - 60000; y += 30 * 60000) out.push([y, u, true]); }
         if (prev) { u = vale(prev); if (u != null) out.push([desde, u, true]); }
         rows.forEach(function (o) {
@@ -921,7 +921,13 @@ h2{color:#0a2450}
       DIMG = dimG(1, 0); h += '<div class="grs">' + franjas(rows, [pz], desde, hasta); DIMG = dimG(colsG(), altoG());
       [[1, 'Presión', 'mca', 2, '#1565c0'], [2, 'Caudal', 'm³/h', 0, '#0f7fb5'], [6, 'Corriente promedio', 'A', 1, '#6a4ce2'], [5, 'Tensión promedio', 'V', 0, '#f47230'], [3, 'Volumen de cloro', 'l', 0, '#00b894']].forEach(function (c) {
         var p = pts(c[0]); if (!p.some(function (x) { return x[1] != null; })) return;
-        h += grafico([{ nom: pz, col: c[4], pts: p }], c[1], c[2], desde, hasta, c[3]);
+        var tri = c[0] === 5 ? 8 : c[0] === 6 ? 9 : 0, pri = tri ? rows.filter(function (o) { return o.datos.pozos[pz][tri]; })[0] : null;
+        if (!pri) { h += grafico([{ nom: tri ? 'Prom.' : pz, col: c[4], pts: p }], c[1], c[2], desde, hasta, c[3], false, !!tri); return; }
+        /* las tres lecturas; lo registrado antes de la v64 solo tiene el promedio y va en gris */
+        var t3 = new Date(pri.ts).getTime(), S = [0, 1, 2].map(function (n) { return { nom: (tri === 8 ? 'Tens. ' : 'Corr. ') + (n + 1), col: ['#c0392b', '#1565c0', '#0a8f5b'][n], pts: pts(tri, n).filter(function (x) { return x[0] >= t3; }) }; });
+        var pv = p.filter(function (x) { return x[0] < t3; }), hayP = pv.some(function (x) { return x[1] != null; });
+        if (hayP) S.unshift({ nom: 'Promedio', col: '#8796a6', pts: pv, sinRot: true });
+        h += grafico(S, c[1].replace(' promedio', ''), c[2] + (hayP ? ' · en gris, el promedio hasta el ' + hhmm(t3, true) : ''), desde, hasta, c[3], false, true);
       });
       h += '</div>';
       var ev = [], base = prev ? [prev].concat(rows) : rows;
@@ -1513,16 +1519,22 @@ h2{color:#0a2450}
     return '<div class="gr gfr"><div class="grt">' + (pozos.length > 1 ? 'Estado de cada pozo' : 'Estado') + '</div>' + ley + '<svg viewBox="0 0 ' + W + ' ' + H + '">' + s + '</svg></div>';
   }
   var tipsDatos = [], DIMG = null;
-  function grafico(series, titulo, unidad, desde, hasta, dec, escalon) {
+  /* ajust: si los valores están lejos de cero, la escala arranca cerca del mínimo (si no, las tres tensiones se ven como una sola línea) */
+  function grafico(series, titulo, unidad, desde, hasta, dec, escalon, ajust) {
     var W = DIMG ? DIMG.w : 420, H = DIMG ? DIMG.h : 230, L = 38, R = 92, T = 12, B = 24, pw = W - L - R, ph = H - T - B, max = 0;
     series.forEach(function (sr) { sr.pts.forEach(function (p) { if (p[1] != null && p[1] > max) max = p[1]; }); });
     max = max <= 0 ? 1 : max * 1.12;
     var paso = Math.pow(10, Math.floor(Math.log(max / 4) / Math.LN10)), nice = [1, 2, 2.5, 5, 10].filter(function (m) { return paso * m >= max / 4; })[0] * paso;
     if (escalon) nice = Math.max(1, Math.ceil(nice)); max = Math.ceil(max / nice) * nice;
     if (unidad === '%') { max = 100; nice = 25; }
-    function X(t) { return L + (t - desde) / (hasta - desde) * pw; } function Y(v) { return T + ph - v / max * ph; }
+    var min0 = 0;
+    if (ajust) {
+      var lo = Infinity, hi = 0; series.forEach(function (sr) { sr.pts.forEach(function (p) { if (p[1] != null) { lo = Math.min(lo, p[1]); hi = Math.max(hi, p[1]); } }); });
+      if (lo > hi * 0.6 && hi > 0) { var sp = Math.max(hi - lo, hi * 0.02) * 1.2, pa = Math.pow(10, Math.floor(Math.log(sp / 4) / Math.LN10)); nice = [1, 2, 2.5, 5, 10].filter(function (m) { return pa * m >= sp / 4; })[0] * pa; min0 = Math.max(0, Math.floor(lo / nice) * nice); max = Math.ceil(hi / nice) * nice; if (max <= hi) max += nice; }
+    }
+    function X(t) { return L + (t - desde) / (hasta - desde) * pw; } function Y(v) { return T + ph - (v - min0) / (max - min0) * ph; }
     var s = '', largo = hasta - desde > 864e5;
-    for (var g = 0; g <= max + 1e-9; g += nice) s += '<line x1="' + L + '" x2="' + (L + pw) + '" y1="' + Y(g) + '" y2="' + Y(g) + '" stroke="#e3edf6"/><text x="' + (L - 5) + '" y="' + (Y(g) + 4) + '" text-anchor="end" class="ax">' + f1(g, nice % 1 ? 1 : 0) + '</text>';
+    for (var g = min0; g <= max + 1e-9; g += nice) s += '<line x1="' + L + '" x2="' + (L + pw) + '" y1="' + Y(g) + '" y2="' + Y(g) + '" stroke="#e3edf6"/><text x="' + (L - 5) + '" y="' + (Y(g) + 4) + '" text-anchor="end" class="ax">' + f1(g, nice % 1 ? 1 : 0) + '</text>';
     var nx = Math.max(largo ? 2 : 3, Math.min(8, Math.floor(pw / (largo ? 110 : 90)))); if (!DIMG) nx = 3;
     for (var i = 0; i <= nx; i++) { var tt = desde + (hasta - desde) * i / nx; s += '<text x="' + X(tt) + '" y="' + (H - 5) + '" text-anchor="' + (i === 0 ? 'start' : i === nx ? 'end' : 'middle') + '" class="ax">' + hhmm(tt, largo) + '</text>'; }
     var fin = [];
@@ -1533,14 +1545,14 @@ h2{color:#0a2450}
         d += prev == null || p[0] - prev > GAPH ? 'M' + x.toFixed(1) + ' ' + y.toFixed(1) : escalon ? 'H' + x.toFixed(1) + 'V' + y.toFixed(1) : 'L' + x.toFixed(1) + ' ' + y.toFixed(1);
         prev = p[0]; ult = { y: y, v: p[1] };
       });
-      if (d) { s += '<path d="' + d + '" fill="none" stroke="' + sr.col + '" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>'; if (pun.length <= 80) pun.forEach(function (q) { var c = q.split(','); s += '<circle cx="' + c[0] + '" cy="' + c[1] + '" r="2.5" fill="' + sr.col + '"/>'; }); fin.push({ n: sr.nom, c: sr.col, y: ult.y, v: ult.v }); }
+      if (d) { s += '<path d="' + d + '" fill="none" stroke="' + sr.col + '" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>'; if (pun.length <= (ajust ? 3 : 80)) pun.forEach(function (q) { var c = q.split(','); s += '<circle cx="' + c[0] + '" cy="' + c[1] + '" r="2.5" fill="' + sr.col + '"/>'; }); if (!sr.sinRot) fin.push({ n: sr.nom, c: sr.col, y: ult.y, v: ult.v }); }
     });
     fin.sort(function (a, b) { return a.y - b.y; });
     for (var j = 1; j < fin.length; j++) if (fin[j].y - fin[j - 1].y < 15) fin[j].y = fin[j - 1].y + 15;
     for (var lim = T + ph + 4, k = fin.length - 1; k >= 0; k--) { if (fin[k].y > lim) fin[k].y = lim; lim = fin[k].y - 15; }
     fin.forEach(function (f) { s += '<text x="' + (L + pw + 6) + '" y="' + (f.y + 4) + '" class="lb" fill="#12304f"><tspan fill="' + f.c + '">●</tspan> ' + esc(f.n) + ' ' + f1(f.v, dec) + '</text>'; });
     s += '<line class="cx" x1="0" x2="0" y1="' + T + '" y2="' + (T + ph) + '" stroke="#7d93ab" stroke-dasharray="3 3" style="display:none"/><rect class="hit" x="' + L + '" y="' + T + '" width="' + pw + '" height="' + ph + '" fill="transparent"/>';
-    var id = tipsDatos.length; tipsDatos.push({ series: series, desde: desde, hasta: hasta, dec: dec, L: L, pw: pw, W: W, args: [series, titulo, unidad, desde, hasta, dec, escalon] });
+    var id = tipsDatos.length; tipsDatos.push({ series: series, desde: desde, hasta: hasta, dec: dec, L: L, pw: pw, W: W, args: [series, titulo, unidad, desde, hasta, dec, escalon, ajust] });
     return '<div class="gr" data-tip="' + id + '"><div class="grt">' + titulo + ' <span>' + unidad + '</span>' + (DIMG ? '<button class="gamp" data-amp="' + id + '" title="Ampliar" aria-label="Ampliar gráfico">' + IC_AMP + '</button>' : '') + '</div><svg viewBox="0 0 ' + W + ' ' + H + '">' + s + '</svg><div class="tip"></div></div>';
   }
   var IC_AMP = '<svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/></svg>';
@@ -1556,7 +1568,7 @@ h2{color:#0a2450}
         var r = svg.getBoundingClientRect(), sx = (e.clientX - r.left) * D.W / r.width, t = D.desde + (sx - D.L) / D.pw * (D.hasta - D.desde), best = ts[0];
         ts.forEach(function (x) { if (Math.abs(x - t) < Math.abs(best - t)) best = x; });
         var x = D.L + (best - D.desde) / (D.hasta - D.desde) * D.pw; cx.setAttribute('x1', x); cx.setAttribute('x2', x); cx.style.display = '';
-        tip.innerHTML = '<b>' + hhmm(best, true) + '</b>' + D.series.map(function (sr) { var v = null, mant = false; sr.pts.forEach(function (p) { if (p[0] === best) { v = p[1]; mant = !!p[2]; } }); return '<div><i style="background:' + sr.col + '"></i>' + esc(sr.nom) + '<span>' + f1(v, D.dec) + '</span></div>' + (mant ? '<small>último dato transmitido</small>' : ''); }).join('');
+        var mant = false; tip.innerHTML = '<b>' + hhmm(best, true) + '</b>' + D.series.map(function (sr) { var v = null; sr.pts.forEach(function (p) { if (p[0] === best) { v = p[1]; if (p[2]) mant = true; } }); if (v == null && D.series.some(function (o) { return o.sinRot; })) return ''; return '<div><i style="background:' + sr.col + '"></i>' + esc(sr.nom) + '<span>' + f1(v, D.dec) + '</span></div>'; }).join('') + (mant ? '<small>último dato transmitido</small>' : '');
         var px = x * r.width / D.W; tip.style.display = 'block'; tip.style.left = Math.max(4, Math.min(px + 10, r.width - 150)) + 'px'; tip.style.top = '30px';
       }
       hit.addEventListener('pointermove', mover); hit.addEventListener('pointerdown', mover);
