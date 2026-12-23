@@ -300,6 +300,12 @@ h2{color:#0a2450}
 .nbt button,.login button{background:#0a3270}#mapa{border-radius:16px}
 }
 @media (max-width:350px){.k{padding-left:49px}.k .ic,.k .ic2{left:7px;width:36px;height:36px}.k .v{font-size:19px}.tabs button{font-size:12px;padding:9px 4px;gap:4px;white-space:nowrap}.fctop em{font-size:10.5px}.fctop .sig{width:20px}}
+.fcard{position:relative}.k .lin,.fcard:after{content:"";position:absolute;inset:0;border:1.5px solid currentColor;border-radius:inherit;opacity:.38;pointer-events:none}
+.le{display:flex;align-items:center;gap:7px;font-size:13px;color:#3f5a80;white-space:nowrap}.le b{min-width:29px;text-align:right;font-size:17px;color:#0a2450;line-height:1.2}.le svg{width:20px;height:20px;flex:none}.le span{flex:1}.le em{font-style:normal;font-weight:600;color:#0a2450;font-size:12.5px;min-width:36px;text-align:right}
+.reloj{width:122px;flex:none}.d .ley{min-width:0}.d .top{gap:16px}
+@media (max-width:350px){.reloj{width:84px}.d .top{gap:10px}.le{gap:5px;font-size:12px}.le b{min-width:24px;font-size:15px}}
+.reloj{width:138px}.le{font-size:13.5px}
+@media (max-width:350px){.reloj{width:112px}}
 </style>
 </head>
 <body>
@@ -537,9 +543,9 @@ h2{color:#0a2450}
   /* íconos grandes de las tarjetas en la PC */
   var IC2 = (function () {
     function f(x) { return '<svg viewBox="0 0 24 24" aria-hidden="true">' + x + '</svg>'; }
-    var torre = f('<path d="M9.500 3.500h5M10 3.500 7 19.500M14 3.500l3 16M9.200 8h5.600M8.400 12.500h7.200M7.600 16.500h8.800M9.200 8l6.400 4.500M14.800 8l-6.400 4.500M8.400 12.500l8 4M15.600 12.500l-8 4" fill="none" stroke="currentColor" stroke-width="1.500" stroke-linejoin="round" stroke-linecap="round"/><path d="M5 19h14v2H5z" fill="currentColor"/>'),
+    var torre = f('<g fill="none" stroke-linecap="round"><path d="M9 6.500c6.500 0 9 4.500 9 11.500" stroke="#2f9bf0" stroke-width="4.600" stroke-linecap="butt"/><path d="M10 6.200c5.500.3 7.500 4.500 7.600 11" stroke="#bfe1fb" stroke-width="1.200"/><path d="M1 6.500h7" stroke="#1457ad" stroke-width="5" stroke-linecap="butt"/><path d="M8.800 2.800v7.400" stroke="#0a3270" stroke-width="2.200"/><path d="M1.500 19.500c2-1.500 3.700-1.500 5.300 0s3.500 1.500 5.200 0 3.500-1.500 5.200 0 3.500 1.500 5.300 0" stroke="#1457ad" stroke-width="2"/></g>'),
       ok = f('<circle cx="12" cy="12" r="9" fill="#17b14c"/><path d="M8 12.300l2.800 2.800L16.200 9.500" fill="none" stroke="#fff" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round"/>'),
-      pa = f('<circle cx="12" cy="12" r="9" fill="#f59300"/><path d="M9.700 8.500v7M14.300 8.500v7" stroke="#fff" stroke-width="2.300" stroke-linecap="round"/>'),
+      pa = f('<circle cx="12" cy="12" r="9" fill="#f59300"/><rect x="8.300" y="8.300" width="7.400" height="7.400" rx="1.200" fill="#fff"/>'),
       go = f('<path d="M12 2.500C8 8 5.800 11.200 5.800 14.600a6.200 6.200 0 0 0 12.400 0C18.200 11.200 16 8 12 2.500Z" fill="#1487ea"/><path d="M15.300 14.500a3.300 3.300 0 0 1-3 3.200" fill="none" stroke="#fff" stroke-width="1.700" stroke-linecap="round"/>'),
       me = f('<path d="M5.500 18.500a9 9 0 1 1 13 0" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round"/><path d="M12 13.500l3.500-4.500" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="13.500" r="2" fill="currentColor"/><path d="M7 12.500h.8M8.500 8.800l.5.500M12 7.300v.8M17 12.500h-.8" stroke="currentColor" stroke-width="1.300" stroke-linecap="round"/>');
     return { 'Pozos': torre, 'En marcha': ok, 'Parados': pa, 'Caudal': go, 'Presión': me, 'Presión prom.': me };
@@ -549,16 +555,15 @@ h2{color:#0a2450}
     var n = v == null || v <= 0 ? 0 : v >= 95 ? 4 : v >= 80 ? 3 : v >= 50 ? 2 : 1;
     return '<svg class="sig" viewBox="0 0 24 24" aria-hidden="true">' + [[1.5, 16, 6], [7.25, 11.5, 10.5], [13, 7, 15], [18.75, 2, 20]].map(function (b, i) { return '<rect x="' + b[0] + '" y="' + b[1] + '" width="4" height="' + b[2] + '" rx="1" fill="' + (i < n ? 'currentColor' : '#c9d3e0') + '"/>'; }).join('') + '</svg>';
   }
-  function kpi(ic, bg, fg, tt, v, u, s) { return '<div class="k"><div class="tt"><span class="ic" style="background:' + bg + ';color:' + fg + '">' + ic + '</span>' + (IC2[tt] ? '<span class="ic2" style="background:' + bg + ';color:' + fg + '">' + IC2[tt] + '</span>' : '') + tt + '</div><i class="ola" style="color:' + fg + '"></i><div class="v">' + v + (u ? '<span class="u">' + u + '</span>' : '') + '</div>' + (s ? '<div class="s">' + s + '</div>' : '') + '</div>'; }
+  function kpi(ic, bg, fg, tt, v, u, s) { return '<div class="k"><div class="tt"><span class="ic" style="background:' + bg + ';color:' + fg + '">' + ic + '</span>' + (IC2[tt] ? '<span class="ic2" style="background:' + bg + ';color:' + fg + '">' + IC2[tt] + '</span>' : '') + tt + '</div><i class="lin" style="color:' + fg + '"></i><i class="ola" style="color:' + fg + '"></i><div class="v">' + v + (u ? '<span class="u">' + u + '</span>' : '') + '</div>' + (s ? '<div class="s">' + s + '</div>' : '') + '</div>'; }
+  /* medio reloj: % de pozos en marcha */
   function dona(x) {
-    var tot = (x.marcha || 0) + (x.parados || 0) + (x.fs || 0), r = 40, C = 2 * Math.PI * r, off = 0, s = '';
-    [['marcha', 'En marcha'], ['parados', 'Parados'], ['fs', 'Fuera de servicio']].forEach(function (p) {
-      var v = x[p[0]] || 0; if (!tot || !v) return; var len = C * v / tot, gap = v === tot ? 0 : 2;
-      s += '<circle cx="50" cy="50" r="' + r + '" fill="none" stroke="' + COL[p[0]] + '" stroke-width="13" stroke-dasharray="' + Math.max(len - gap, 0) + ' ' + C + '" stroke-dashoffset="' + (-off) + '" transform="rotate(-90 50 50)"><title>' + p[1] + ': ' + v + '</title></circle>'; off += len;
-    });
-    if (!tot) s = '<circle cx="50" cy="50" r="' + r + '" fill="none" stroke="#dbe7f1" stroke-width="13"/>';
-    return '<div class="dona"><svg viewBox="0 0 100 100" width="100" height="100">' + s + '</svg><div class="c"><div><b>' + pct(x.marcha, x.total || tot) + '</b><span>en marcha</span></div></div></div>';
+    var tot = x.total || (x.marcha || 0) + (x.parados || 0) + (x.fs || 0), L = Math.PI * 40, p = tot ? Math.min(1, (x.marcha || 0) / tot) : 0, a = '<path d="M10 52A40 40 0 0 1 90 52" fill="none" stroke-width="11" stroke-linecap="round" stroke="';
+    return '<svg class="reloj" viewBox="0 0 100 60" role="img" aria-label="' + pct(x.marcha, tot) + ' en marcha">' + a + (tot ? '#fbdca6' : '#dbe7f1') + '"/>' + (p > 0 ? a + '#17b14c" stroke-dasharray="' + (p * L).toFixed(1) + ' 200"/>' : '') +
+      '<text x="50" y="46" text-anchor="middle" font-size="19" font-weight="700" fill="#0a2450">' + pct(x.marcha, tot) + '</text><text x="50" y="56.500" text-anchor="middle" font-size="7.800" fill="#3f5a80">en marcha</text></svg>';
   }
+  /* renglón de un estado: cantidad y estado (el % en marcha está en el medio reloj) */
+  function filaEst(n, nom, ic) { return '<div class="le"><b>' + f1(n) + '</b>' + ic + '<span>' + nom + '</span></div>'; }
   /* disponibilidad de comunicación: del total de pozos, cuántos no tienen falla */
   function sinCom(x) { return (x.fgw || 0) + (x.fnodo || 0) + (x.fpme || 0); }
   function dispN(tot, f) { if (!tot) return null; return Math.max(0, Math.min(100, (tot - (f || 0)) * 100 / tot)); }
@@ -607,10 +612,8 @@ h2{color:#0a2450}
   function tarjeta(nom, sub, color, x, dAgg) {
     var tot = x.total;
     return '<div class="d"><div class="cab" style="background:linear-gradient(100deg,' + color + ',' + color + 'cc)"><h3>' + esc(nom) + '</h3><small>' + (sub ? esc(sub) + ' · ' : '') + f1(tot) + ' pozos</small>' + OLAS + '</div>' +
-      '<div class="cuerpo"><div class="top">' + dona(x) + '<div class="ley">' +
-      '<div class="li"><i style="background:' + COL.marcha + '"></i>En marcha<b>' + f1(x.marcha) + '</b><em>' + pct(x.marcha, tot) + '</em></div>' +
-      '<div class="li"><i style="background:' + COL.parados + '"></i>Parados<b>' + f1(x.parados) + '</b><em>' + pct(x.parados, tot) + '</em></div>' +
-      '<div class="li"><i style="background:' + COL.fs + '"></i>Fuera de serv.<b>' + f1(x.fs) + '</b><em>' + pct(x.fs, tot) + '</em></div></div></div>' +
+      '<div class="cuerpo"><div class="top"><div class="ley">' + filaEst(x.marcha, 'En marcha', IC2['En marcha']) + filaEst(x.parados, 'Parados', IC2.Parados) +
+      filaEst(x.fs, 'Fuera de serv.', '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="#8493a8"/><path d="M8.800 8.800l6.400 6.400M15.200 8.800l-6.400 6.400" stroke="#fff" stroke-width="2.200" stroke-linecap="round"/></svg>') + '</div>' + dona(x) + '</div>' +
       '<div class="mini"><div class="m"><span>Caudal total</span><b>' + f1(x.caudal) + '<small>m³/h</small></b></div><div class="m"><span>Presión prom.</span><b>' + f1(x.presion, 1) + '<small>mca</small></b></div></div>' +
       '<div class="fal"><span class="chip' + (x.fgw ? ' mal' : '') + '" data-fd="1">Falla gateway: ' + f1(x.fgw) + '</span><span class="chip' + (x.fnodo ? ' mal' : '') + '" data-fd="2">Falla nodo: ' + f1(x.fnodo) + '</span>' + (x.fpme == null ? '' : '<span class="chip' + (x.fpme ? ' mal' : '') + '" data-fd="3">Falla PME: ' + f1(x.fpme) + '</span>') + '</div>' + chipComD(dAgg, x) + '</div></div>';
   }
