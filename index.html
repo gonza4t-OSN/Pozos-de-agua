@@ -403,7 +403,8 @@ h2{color:#0a2450}
       return r.json();
     });
   }
-  function qP(p) { return 'pantalla=eq.' + encodeURIComponent(origen(p)) + '&'; }
+  /* en las baterías y Pozos a RED solo valen los registros con pozos (algunos quedaron con el total de la base) */
+  function qP(p) { return 'pantalla=eq.' + encodeURIComponent(origen(p)) + '&' + (/bater[ií]a|pozos a red/i.test(p) ? encodeURIComponent('datos->pozos') + '=not.is.null&' : ''); }
   function ultimaDe(p) { return get('scada_vista_global', qP(p) + 'select=ts,datos&order=ts.desc&limit=1').then(function (a) { return a[0] || null; }); }
   function rango(p, desde, hasta) {
     var q = qP(p) + 'select=ts,datos&ts=gte.' + encodeURIComponent(new Date(desde).toISOString()) + '&ts=lte.' + encodeURIComponent(new Date(hasta).toISOString()) + '&order=ts.asc', todo = [];
