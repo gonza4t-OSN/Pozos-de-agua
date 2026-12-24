@@ -331,8 +331,12 @@ h2{color:#0a2450}
 .msb{display:flex;align-items:stretch;height:56px;margin-top:6px;border-bottom:1px solid #d5e3ef;touch-action:pan-y}.msb i{flex:1;display:flex;align-items:flex-end;padding:0 1px;min-width:0;border-radius:3px 3px 0 0}.msb u{display:block;width:100%;border-radius:2px 2px 0 0;pointer-events:none}.msb .sel{background:#dcebfa}.mse{display:flex;justify-content:space-between;font-size:11px;color:#6b829a;margin-top:2px}.tip small{color:#4a6584;font-size:11px}
 @media (min-width:700px){.r3{grid-template-columns:1.6fr 1fr 1fr}.r3 #dspHoja{grid-column:auto}.msg2{grid-template-columns:repeat(2,minmax(0,1fr))}.msb{height:70px}}
 
-.etq{display:inline-block;min-width:22px;padding:0 3px;box-sizing:border-box;text-align:center;border-radius:5px;color:#fff;font-size:11px;font-weight:700;font-style:normal;line-height:17px}
-.tri .tm{display:flex;align-items:center;gap:6px;white-space:nowrap;min-width:0}
+.t3 b{white-space:nowrap}.t3{padding-left:8px;padding-right:4px}
+.ftri td{white-space:nowrap}.ftri td:first-child{white-space:normal}
+.hctl .perr{grid-column:1/-1}
+@media (max-width:759px){.hctl.tres #hSelL{grid-column:1/-1}}
+@media (min-width:760px){.hctl.tres{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:420px){.t3 b{font-size:13px}.cmp .ftri td{font-size:12px;padding-left:2px;padding-right:2px}.cmp .ftri td+td{padding-left:9px}}
 </style>
 </head>
 <body>
@@ -1339,7 +1343,6 @@ h2{color:#0a2450}
   /* ---------- pantallas de pozos (tabla) ---------- */
   var tFiltro = 'todos', tBusca = '';
   var COL3 = ['#c0392b', '#1565c0', '#0a8f5b'];
-  function etq(L, i) { return '<i class="etq" style="background:' + COL3[i] + '">' + L + (i + 1) + '</i>'; }
   function pozosDe(D) { var P = D.pozos || {}; return Object.keys(P).sort().map(function (k) { var v = P[k] || []; return { pozo: k, e: v[0] || 0, presion: v[1], caudal: v[2], cloro: v[3], al: v[4] || 0, tension: v[5], corriente: v[6], raw: v[7] || null, t3: v[8] || null, c3: v[9] || null }; }); }
   function pintarTabla(D) {
     var pD = actual; cargarDisp(pD, function () { if (actual === pD && vista === 'vivo' && ultimo && tipoDe(ultimo.datos) === 'tabla') pintarTabla(ultimo.datos); });
@@ -1351,14 +1354,9 @@ h2{color:#0a2450}
       if (b && f.pozo.toLowerCase().indexOf(b) < 0) return false;
       return tFiltro === 'todos' || (tFiltro === 'cambio' ? !!cambioReciente(actual, f.pozo) : tFiltro === 'alarma' ? f.al > 0 : tFiltro === 'marcha' ? f.e === 1 : f.e === 2);
     });
-    /* las tres lecturas (V1 V2 V3 / A1 A2 A3); si la PC todavía manda solo el promedio, se muestra el promedio */
-    function tres(L, a, u, dec) { return '<div class="tms tri">' + a.map(function (x, i) { return '<div class="tm">' + etq(L, i) + '<b>' + f1(x, dec) + '<small>' + u + '</small></b></div>'; }).join('') + '</div>'; }
-    function elec(f) {
-      if (f.t3 && f.c3) return tres('V', f.t3, 'V', 0) + tres('A', f.c3, 'A', 1);
-      if (f.t3) return tres('V', f.t3, 'V', 0) + (f.corriente == null ? '' : '<div class="tms dos">' + met('Corriente prom.', f.corriente, 'A', 1) + '</div>');
-      if (f.c3) return (f.tension == null ? '' : '<div class="tms dos">' + met('Tensión prom.', f.tension, 'V') + '</div>') + tres('A', f.c3, 'A', 1);
-      return '<div class="tms dos">' + met('Tensión prom.', f.tension, 'V') + met('Corriente prom.', f.corriente, 'A', 1) + '</div>';
-    }
+    /* las tres lecturas en el orden del portal; si la PC todavía manda solo el promedio, se muestra el promedio */
+    function tres(l, a, v, u, dec) { return a ? '<div class="tm t3"><span>' + l + ' [' + u + ']</span><b>' + a.map(function (x) { return f1(x, dec); }).join(' / ') + '</b></div>' : met(l + ' prom.', v, u, dec); }
+    function elec(f) { return '<div class="tms dos">' + tres('Tensión', f.t3, f.tension, 'V', 0) + tres('Corriente', f.c3, f.corriente, 'A', 1) + '</div>'; }
     function met(l, v, u, dec) { return '<div class="tm"><span>' + l + '</span><b>' + (v == null ? '–' : f1(v, dec)) + (v != null && u ? '<small>' + u + '</small>' : '') + '</b></div>'; }
     var cards = vis.map(function (f) {
       var ec = EST_COL[f.e], cr = cambioReciente(actual, f.pozo);
@@ -1384,18 +1382,24 @@ h2{color:#0a2450}
   }
 
   /* ---------- historial ---------- */
-  var hR = { rapido: 6, desde: 0, hasta: 0, dep: 'todos' }, hT = { pozo: 'todos' }, histFilas = null, histPrev = null;
-  function chipsRango() { return [[1, '1 h'], [6, '6 h'], [12, '12 h'], [24, '24 h'], [168, '7 días']].map(function (c) { return '<button class="ch' + (hR.rapido === c[0] ? ' on' : '') + '" data-r="' + c[0] + '">' + c[1] + '</button>'; }).join(''); }
+  var hR = { rapido: 24, n: 0, desde: 0, hasta: 0, dep: 'todos' }, hT = { pozo: 'todos' }, histFilas = null, histPrev = null;
   function pintarHist() {
     var ahora = Date.now(); if (hR.rapido) { hR.hasta = ahora; hR.desde = ahora - hR.rapido * 36e5; }
-    $('app').innerHTML = '<div class="chips">' + chipsRango() + '</div><div class="hctl"><label>Desde<input type="datetime-local" id="hD" value="' + aLocal(hR.desde) + '"></label><label>Hasta<input type="datetime-local" id="hH" value="' + aLocal(hR.hasta) + '"></label>' +
-      '<label style="grid-column:1/-1" id="hSelL">Filtro<select id="hSel"><option value="todos">Todos</option></select></label></div><div id="hCuerpo"><div class="vacio">Cargando…</div></div>';
-    Array.prototype.forEach.call(document.querySelectorAll('[data-r]'), function (b) { b.onclick = function () { hR.rapido = +b.getAttribute('data-r'); pintarHist(); }; });
-    $('hD').onchange = $('hH').onchange = function () { var d = new Date($('hD').value).getTime(), h = new Date($('hH').value).getTime(); if (d && h && h > d) { hR.rapido = 0; hR.desde = d; hR.hasta = h; pintarHist(); } };
-    var p = actual;
+    var mx = aLocal(ahora);
+    $('app').innerHTML = '<div class="hctl tres"><label>Desde<input type="datetime-local" id="hD" max="' + mx + '" value="' + aLocal(hR.desde) + '"></label><label>Hasta<input type="datetime-local" id="hH" max="' + mx + '" value="' + aLocal(hR.hasta) + '"></label>' +
+      '<label id="hSelL">Filtro<select id="hSel"><option value="todos">Todos</option></select></label><div class="perr" id="hErr" aria-live="polite"></div></div><div id="hCuerpo"><div class="vacio">Cargando…</div></div>';
+    $('hD').onchange = $('hH').onchange = function () {
+      var d = new Date($('hD').value).getTime(), h = Math.min(new Date($('hH').value).getTime(), Date.now()), er = !d || !h ? 'Completá el día y la hora en Desde y en Hasta.' : d >= h ? 'Desde tiene que ser anterior a Hasta.' : h - d > (MAXDIAS + 0.05) * 864e5 ? 'Elegí hasta ' + MAXDIAS + ' días por vez.' : '';
+      $('hErr').textContent = er; if (er) return;
+      hR.rapido = 0; hR.desde = d; hR.hasta = h; cargarHistorial();
+    };
+    cargarHistorial();
+  }
+  function cargarHistorial() {
+    var p = actual, n = ++hR.n; if ($('hCuerpo')) $('hCuerpo').innerHTML = '<div class="vacio">Cargando…</div>';
     Promise.all([rango(p, hR.desde, hR.hasta), previa(p, hR.desde)]).then(function (r) {
-      if (p !== actual) return; histFilas = r[0]; histPrev = r[1]; cuerpoHist();
-    }).catch(function (e) { if (String(e.message) === 'sesion') return pantallaLogin('La sesión venció. Ingresá de nuevo.'); $('hCuerpo').innerHTML = '<div class="vacio">' + esc(traducir(e)) + '</div>'; });
+      if (p !== actual || n !== hR.n || !$('hCuerpo')) return; histFilas = r[0]; histPrev = r[1]; cuerpoHist();
+    }).catch(function (e) { if (n !== hR.n) return; if (String(e.message) === 'sesion') return pantallaLogin('La sesión venció. Ingresá de nuevo.'); if ($('hCuerpo')) $('hCuerpo').innerHTML = '<div class="vacio">' + esc(traducir(e)) + '</div>'; });
   }
   function cuerpoHist() {
     var todas = histFilas || [], muestra = todas.length ? todas[todas.length - 1].datos : (histPrev && histPrev.datos) || (ultimo && ultimo.datos) || {};
@@ -1493,7 +1497,8 @@ h2{color:#0a2450}
       function par(i, dec, u) { return '<tr><td>' + u + '</td><td>' + f1(v(ini, p, i), dec) + '</td><td><b>' + f1(v(fin, p, i), dec) + '</b></td></tr>'; }
       function par3(i, ip, L, dec, u) {
         var x = v(ini, p, i), y = v(fin, p, i); if (!x && !y) return par(ip, dec, u.replace(' [', ' prom. ['));
-        return [0, 1, 2].map(function (n) { return '<tr><td>' + etq(L, n) + ' ' + u + '</td><td>' + f1(x ? x[n] : null, dec) + '</td><td><b>' + f1(y ? y[n] : null, dec) + '</b></td></tr>'; }).join('');
+        function tx(a, o) { return a ? a.map(function (z) { return f1(z, dec); }).join(' / ') : v(o, p, ip) == null ? '–' : f1(v(o, p, ip), dec) + ' (prom.)'; }
+        return '<tr class="ftri"><td>' + u + '</td><td>' + tx(x, ini) + '</td><td><b>' + tx(y, fin) + '</b></td></tr>';
       }
       return '<div class="cmpd"><h4><i style="background:' + col[p] + '"></i>' + esc(p) + '</h4><table class="cmp"><tr><th></th><th>' + hhmm(new Date(ini.ts).getTime(), true) + '</th><th>' + hhmm(new Date(fin.ts).getTime(), true) + '</th></tr>' +
         '<tr><td>Estado</td><td>' + (e0 == null ? '–' : esc(txE(e0, v(ini, p, 7)))) + '</td><td class="' + (e0 != null && e1 !== e0 ? (e1 === 1 ? 'bien' : 'mal') : '') + '"><b>' + (e1 == null ? '–' : esc(txE(e1, v(fin, p, 7)))) + '</b></td></tr>' +
@@ -1607,7 +1612,7 @@ h2{color:#0a2450}
 
   Array.prototype.forEach.call(document.querySelectorAll('#tabs button'), function (b) {
     b.onclick = function () {
-      vista = b.getAttribute('data-v');
+      vista = b.getAttribute('data-v'); hR.rapido = 24; /* al tocar Historial vuelve a las últimas 24 h */
       Array.prototype.forEach.call(document.querySelectorAll('#tabs button'), function (x) { x.className = x === b ? 'on' : ''; });
       window.scrollTo(0, 0); tipsDatos = [];
       if (vista === 'vivo') { pintarVivo(); actualizar(); } else pintarHist();
