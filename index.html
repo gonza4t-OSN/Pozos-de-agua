@@ -946,7 +946,7 @@ h2{color:#0a2450}
   }
   function abrirFallas(tipo, deps, base, tit) { hoja.m = null; abrirHoja((tipo ? 'Falla ' + ALM[tipo] : 'Sin comunicación') + ' · ' + tit, ''); ponerLista(tipo, deps, base); }
   function abrirMetrica(m, mismo) {
-    hoja.m = m; var M = MET[m]; if (!mismo) { perReset(); PER.max = false; }
+    hoja.m = m; var M = MET[m]; if (!mismo) { perReset(); PER.max = true; }
     abrirHoja(M.t, '<div id="hjCuerpo"><div class="vacio">Cargando…</div></div>', function () { abrirMetrica(m, true); });
     if (TIPOF[m] != null) ponerLista(TIPOF[m], DEPS(), null);
     var hasta = PER.hasta, desde = PER.desde, nP = ++PER.n;
@@ -954,7 +954,7 @@ h2{color:#0a2450}
       .catch(function (e) { if (nP === PER.n && $('hjCuerpo')) $('hjCuerpo').innerHTML = '<div class="vacio">' + esc(traducir(e)) + '</div>'; });
   }
   function cuerpoMetrica(m, rows, desde, hasta) {
-    tipsDatos = []; DIMG = dimG(m === 'pozos' ? colsG() : 1, m === 'pozos' ? altoG() : PER.max ? 300 : 230);
+    tipsDatos = []; DIMG = dimG(m === 'pozos' ? colsG() : 1, m === 'pozos' ? altoG() : PER.max ? Math.max(260, Math.min(440, Math.round(window.innerHeight * 0.42))) : 230);
     var nota = '<div class="hnota">' + rows.length + ' registros. Hay datos solo de los momentos en que la PC del trabajo estuvo enviando.</div>' + perNota(rows);
     if (!rows.length) { DIMG = null; $('hjCuerpo').innerHTML = nota + '<div class="vacio">No hay registros en ese período.</div>'; return; }
     function ptsG(c) { return rows.map(function (r) { return [new Date(r.ts).getTime(), valGlobal(r.datos, c)]; }); }
