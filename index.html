@@ -337,6 +337,7 @@ h2{color:#0a2450}
 @media (max-width:759px){.hctl.tres #hSelL{grid-column:1/-1}}
 @media (min-width:760px){.hctl.tres{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-width:420px){.t3 b{font-size:13px}.cmp .ftri td{font-size:12px;padding-left:2px;padding-right:2px}.cmp .ftri td+td{padding-left:9px}}
+.porA{font-size:11px;color:#4a6584;margin-top:6px}
 </style>
 </head>
 <body>
@@ -405,17 +406,60 @@ h2{color:#0a2450}
       if (r.status === 401) { S.access = null; guardar(); throw new Error('sesion'); }
       if (!r.ok && r.status !== 206) return r.text().then(function (t) { throw new Error('Error ' + r.status + ': ' + t.slice(0, 150)); });
       return r.json();
+    }).then(function (a) { if (tabla === 'scada_vista_global' && Array.isArray(a)) { var pq = /pantalla=eq\.([^&]+)/.exec(q); pq = pq ? decodeURIComponent(pq[1]) : null; a.forEach(function (r) { marchaPorCorriente(r, pq); }); } return a; });
+  }
+  /* si el portal dice parado pero la bomba consume 7 A o más (y no hay falla de comunicación), se toma como en marcha; x[10] = 1 lo deja indicado. El registro guardado no cambia */
+  var AMP_MARCHA = 7;
+  function marchaPorCorriente(r, pq) {
+    var P = r && (r.pozos || (r.datos && r.datos.pozos)); if (!P) return;
+    for (var k in P) { var x = P[k]; if (x && x[0] === 2 && !x[4] && x[6] != null && x[6] >= AMP_MARCHA) { x[0] = 1; x[10] = 1; corAnota(r.pantalla || pq); } }
+  }
+  /* los totales de la Vista Global y de cada base los calcula el portal: se les suman los pozos corregidos por corriente que hubo en ese momento.
+     COR.p = baterías donde apareció algún pozo corregido */
+  var CORK = 'vgCelular.corr.v1', COR = { p: ['PAMO - Matanza Oeste - Batería Virrey del Pino'], c: {}, t: null };
+  try { var cg = JSON.parse(localStorage.getItem(CORK) || 'null'); if (Array.isArray(cg)) COR.p = cg; } catch (e) {}
+  function esPozos(p) { return /bater[ií]a|pozos a red/i.test(p || ''); }
+  function corAnota(p) {
+    if (!p || !esPozos(p) || COR.p.indexOf(p) >= 0) return; COR.p.push(p); try { localStorage.setItem(CORK, JSON.stringify(COR.p)); } catch (e) {}
+    clearTimeout(COR.t); COR.t = setTimeout(function () { if (!esPozos(actual) && vista === 'vivo') actualizar(); }, 800);
+  }
+  function corCuenta(p, d, h) {
+    var uno = h - d < 1000, k = p + '|' + Math.floor(d / 60000) + '|' + Math.floor(h / 60000), C = COR.c[k];
+    if (C && Date.now() - C.t < 60000) return C.pr;
+    var q = qP(p) + 'select=ts,pozos:datos->pozos&ts=lte.' + encodeURIComponent(new Date(h + 60000).toISOString()), todo = [];
+    function pag(i) { return get('scada_vista_global', q + '&ts=gte.' + encodeURIComponent(new Date(d - 90 * 60000).toISOString()) + '&order=ts.asc', i + '-' + (i + 999)).then(function (a) { todo = todo.concat(a); return a.length === 1000 && todo.length < 20000 ? pag(i + 1000) : todo; }); }
+    var pr = (uno ? get('scada_vista_global', q + '&order=ts.desc&limit=1') : pag(0)).then(function (a) {
+      return a.map(function (r) { var n = 0, P = r.pozos || (r.datos && r.datos.pozos) || {}; for (var z in P) if (P[z] && P[z][10] === 1) n++; return [new Date(r.ts).getTime(), n]; });
+    }).catch(function () { return []; });
+    var ks = Object.keys(COR.c); if (ks.length > 40) COR.c = {}; COR.c[k] = { t: Date.now(), pr: pr }; return pr;
+  }
+  function pasaPar(x, n) { if (!x || x.parados == null || x.marcha == null) return 0; n = Math.min(n, x.parados); x.parados -= n; x.marcha += n; return n; }
+  function corrige(p, rows) {
+    var vg = p === VG; if (!rows.length || esPozos(p)) return Promise.resolve(rows);
+    var L = COR.p.filter(function (x) { return vg || codigoDe(x) === codigoDe(p); }); if (!L.length) return Promise.resolve(rows);
+    var d = new Date(rows[0].ts).getTime(), h = new Date(rows[rows.length - 1].ts).getTime();
+    return Promise.all(L.map(function (x) { return corCuenta(x, d, h); })).then(function (S) {
+      S.forEach(function (s, i) {
+        var j = -1, dep = depDe(codigoDe(L[i])), tipo = /bater/i.test(L[i]) ? 'bat' : 'red';
+        rows.forEach(function (r) {
+          var t = new Date(r.ts).getTime() + 60000; while (j + 1 < s.length && s[j + 1][0] <= t) j++;
+          if (j < 0 || t - s[j][0] > 91 * 60000 || !s[j][1]) return; var D = r.datos || {};
+          if (vg) { var n = pasaPar(D[dep], s[j][1]); if (n && D.global) pasaPar(D.global, n); }
+          else gruposDe(D).some(function (k) { return grupoDe(k, D) === tipo && (pasaPar(D[k], s[j][1]), true); });
+        });
+      });
+      return rows;
     });
   }
   /* en las baterías y Pozos a RED solo valen los registros con pozos (algunos quedaron con el total de la base) */
   function qP(p) { return 'pantalla=eq.' + encodeURIComponent(origen(p)) + '&' + (/bater[ií]a|pozos a red/i.test(p) ? encodeURIComponent('datos->pozos') + '=not.is.null&' : ''); }
-  function ultimaDe(p) { return get('scada_vista_global', qP(p) + 'select=ts,datos&order=ts.desc&limit=1').then(function (a) { return a[0] || null; }); }
+  function ultimaDe(p) { return get('scada_vista_global', qP(p) + 'select=ts,datos&order=ts.desc&limit=1').then(function (a) { return corrige(p, a); }).then(function (a) { return a[0] || null; }); }
   function rango(p, desde, hasta) {
     var q = qP(p) + 'select=ts,datos&ts=gte.' + encodeURIComponent(new Date(desde).toISOString()) + '&ts=lte.' + encodeURIComponent(new Date(hasta).toISOString()) + '&order=ts.asc', todo = [];
     function pag(i) { return get('scada_vista_global', q, i + '-' + (i + 999)).then(function (a) { todo = todo.concat(a); if (a.length === 1000 && todo.length < 20000) return pag(i + 1000); return todo; }); }
-    return pag(0);
+    return pag(0).then(function (a) { return corrige(p, a); });
   }
-  function previa(p, desde) { return get('scada_vista_global', qP(p) + 'select=ts,datos&ts=lt.' + encodeURIComponent(new Date(desde).toISOString()) + '&order=ts.desc&limit=1').then(function (a) { return a[0] || null; }); }
+  function previa(p, desde) { return get('scada_vista_global', qP(p) + 'select=ts,datos&ts=lt.' + encodeURIComponent(new Date(desde).toISOString()) + '&order=ts.desc&limit=1').then(function (a) { return corrige(p, a); }).then(function (a) { return a[0] || null; }); }
   /* lista de pantallas con datos: usa la vista scada_pantallas; si no existe, mira los últimos registros */
   function listarPantallas() {
     return get('scada_pantallas', 'select=pantalla,ultimo').catch(function () {
@@ -534,7 +578,16 @@ h2{color:#0a2450}
     if (/does not exist|relation/i.test(m)) return 'Falta crear la tabla scada_vista_global en Supabase.';
     return m;
   }
+  /* si se cargó historial del portal, los cálculos guardados (horas, producción, disponibilidad) quedaron viejos: se rehacen una vez */
+  function mirarMarca() {
+    get('scada_historial_marca', 'select=v&limit=1').then(function (r) {
+      var v = r && r[0] && r[0].v, k = 'vgCelular.hist.v1', g = null; if (!v) return; try { g = localStorage.getItem(k); } catch (e) { return; }
+      if (g === v) return; try { localStorage.setItem(k, v); if (localStorage.getItem(k) !== v) return; [AGGK, PRK, MPK].forEach(function (x) { localStorage.removeItem(x); }); } catch (e) { return; }
+      location.reload();
+    }).catch(function () {});
+  }
   function iniciar() {
+    mirarMarca();
     get('scada_usuarios', 'select=departamento&limit=1').then(function (a) {
       var d = a && a[0] && a[0].departamento; d = /^(oeste|norte|sur)$/.test(d || '') ? d : 'todos';
       if (d !== MIDEP) { MIDEP = d; pintarNav(); if (vista === 'vivo') actualizar(); }
@@ -675,7 +728,7 @@ h2{color:#0a2450}
           return '<button class="fps" data-f="' + m + '" style="background:' + bg + '"><span>' + tt + '</span><b style="color:' + c + '">' + (n == null ? '–' : f1(n)) + '</b><em>' + (d == null ? (aT ? 'ahora' : 'calculando…') : fP(d)) + '</em></button>'; }
         return '<div class="fcard" style="border-left-color:' + cC + ';color:' + cC + '"><button class="fctop" data-f="dcom">' + senal(dC) + '<span class="fct"><span>Disponibilidad de comunicación</span><b style="color:' + cC + '">' + (dC == null ? '<small>calculando…</small>' : fP(dC)) + '</b></span><em>' + f1(fc) + ' de ' + f1(g.total) + ' pozos<br>sin comunicación ›</em></button>' +
           '<div class="fcam">' + paso('Falla gateway', g.fgw, aT ? 100 - aT.gw : null, 'dgw') + '<i></i>' + paso('Falla nodo', g.fnodo, aT ? 100 - aT.nodo : null, 'dnodo') + '<i></i>' + paso('Falla PME', g.fpme, aT && aT.pme != null ? 100 - aT.pme : null, 'dpme') + '</div><div class="fcn">Tocá una falla para ver sus pozos</div></div>' +
-          (aT ? '<div class="hnota" style="margin:-4px 0 10px">El número grande de cada falla son los pozos de ahora. Los porcentajes son por tiempo desde el ' + hhmm(aT.ini, true) + (aT.pme == null ? '' : ' (PME: desde que se empezó a registrar)') + '; 0% = sin falla.</div>' : '');
+          (aT ? '<div class="hnota" style="margin:-4px 0 10px">El número en cada falla son los pozos actuales. Los porcentajes son por tiempo desde el ' + hhmm(aT.ini, true) + ' (desde que se empezó a registrar).</div>' : '');
       })() +
       '<h2>' + (tipo === 'vg' ? 'Departamentos' : 'Detalle') + '</h2><div class="deps">' +
       grupos.map(function (k, i) { return tipo === 'vg' ? tarjeta(INFO[k].nom, INFO[k].sub, INFO[k].c, D[k], aggDe(pA, [k])).replace('<div class="d">', '<div class="d clic" data-dep="' + k + '">').replace('</small>', ' · ver bases ›</small>') : tarjeta(nombreGrupo(D, k), '', CARD[i % 4], D[k] || {}, aggDe(pA, [k])); }).join('') + '</div>';
@@ -922,7 +975,7 @@ h2{color:#0a2450}
       }
       var ult = rows[rows.length - 1], e = v(ult, 0) || 0, al = v(ult, 4) || 0;
       cargarDisp(pant, function () { var el = document.getElementById('dspHoja'); if (el && hojaPz.pz === pz) { el.innerHTML = tarjCom(dispDe(pant, pz)); pintarMes(pant, pz); } });
-      var h = nota + '<div class="r3"><div id="dspHoja">' + tarjCom(dispDe(pant, pz)) + '</div><div class="rs"><span>' + (Date.now() - hasta > 10 * 60000 ? 'Estado al final del período' : 'Estado actual') + '</span><b style="color:' + EST_COL[e] + '">' + esc(txE(e, v(ult, 7))) + '</b><em>' + hhmm(new Date(ult.ts).getTime(), true) + '</em></div><div class="rs"><span>Alarma</span><b style="color:' + (al ? '#c0392b' : '#0b3c6f') + '">' + (al ? txAl(al) : 'Sin alarmas') + '</b></div></div><div id="mesPz"></div>';
+      var h = nota + '<div class="r3"><div id="dspHoja">' + tarjCom(dispDe(pant, pz)) + '</div><div class="rs"><span>' + (Date.now() - hasta > 10 * 60000 ? 'Estado al final del período' : 'Estado actual') + '</span><b style="color:' + EST_COL[e] + '">' + esc(txE(e, v(ult, 7))) + '</b><em>' + hhmm(new Date(ult.ts).getTime(), true) + (v(ult, 10) === 1 ? ' · según corriente' : '') + '</em></div><div class="rs"><span>Alarma</span><b style="color:' + (al ? '#c0392b' : '#0b3c6f') + '">' + (al ? txAl(al) : 'Sin alarmas') + '</b></div></div><div id="mesPz"></div>';
       var tMarcha = 0, tTot = 0;
       for (var j = 0; j < rows.length; j++) { var t0 = new Date(rows[j].ts).getTime(), t1 = j + 1 < rows.length ? new Date(rows[j + 1].ts).getTime() : Math.min(hasta, Date.now()); if (t1 - t0 > GAPH) t1 = t0 + 2 * 60000; tTot += t1 - t0; if (v(rows[j], 0) === 1) tMarcha += t1 - t0; }
       if (tTot) h += '<div class="hnota">En marcha el <b>' + Math.round(tMarcha * 100 / tTot) + '%</b> del tiempo registrado en el período.</div>';
@@ -1158,7 +1211,7 @@ h2{color:#0a2450}
     });
   }
 
-  var PROD = 'Producción', PRK = 'vgCelular.prod.v6', PR = { cache: {}, cargando: false, prog: '', mesSel: 0, filtro: 'todos', busca: '', t: 0, abiertas: {} };
+  var PROD = 'Producción', PRK = 'vgCelular.prod.v7', PR = { cache: {}, cargando: false, prog: '', mesSel: 0, filtro: 'todos', busca: '', t: 0, abiertas: {} };
   try { PR.cache = JSON.parse(localStorage.getItem(PRK) || '{}') || {}; } catch (e) { PR.cache = {}; }
   function mesClave(off) { var d = new Date(); d.setDate(1); d.setHours(0, 0, 0, 0); d.setMonth(d.getMonth() - off); return d; }
   function prodGuardar() { try { var c = {}, k0 = ymd(mesClave(0)), k1 = ymd(mesClave(1)); [k0, k1].forEach(function (k) { if (PR.cache[k]) c[k] = PR.cache[k]; }); PR.cache = c; localStorage.setItem(PRK, JSON.stringify(c)); } catch (e) {} }
@@ -1220,7 +1273,7 @@ h2{color:#0a2450}
       .catch(function (e) { PR.cargando = false; PR.prog = 'No se pudo leer: ' + traducir(e); if (actual === PROD) pintarProd(); });
   }
   /* ---------- horas y producción de un pozo, mes a mes y por día (misma cuenta que la pantalla Producción) ---------- */
-  var MPK = 'vgCelular.mesPozo.v1', MP2 = { c: {}, off: 0, carg: {} };
+  var MPK = 'vgCelular.mesPozo.v2', MP2 = { c: {}, off: 0, carg: {} };
   try { MP2.c = JSON.parse(localStorage.getItem(MPK) || '{}') || {}; } catch (e) { MP2.c = {}; }
   function mesGuardar() {
     try { var L = Object.keys(MP2.c).sort(function (a, b) { return (MP2.c[b].uso || 0) - (MP2.c[a].uso || 0); }); L.slice(12).forEach(function (k) { delete MP2.c[k]; }); localStorage.setItem(MPK, JSON.stringify(MP2.c)); } catch (e) {}
@@ -1343,7 +1396,7 @@ h2{color:#0a2450}
   /* ---------- pantallas de pozos (tabla) ---------- */
   var tFiltro = 'todos', tBusca = '';
   var COL3 = ['#c0392b', '#1565c0', '#0a8f5b'];
-  function pozosDe(D) { var P = D.pozos || {}; return Object.keys(P).sort().map(function (k) { var v = P[k] || []; return { pozo: k, e: v[0] || 0, presion: v[1], caudal: v[2], cloro: v[3], al: v[4] || 0, tension: v[5], corriente: v[6], raw: v[7] || null, t3: v[8] || null, c3: v[9] || null }; }); }
+  function pozosDe(D) { var P = D.pozos || {}; return Object.keys(P).sort().map(function (k) { var v = P[k] || []; return { pozo: k, e: v[0] || 0, presion: v[1], caudal: v[2], cloro: v[3], al: v[4] || 0, tension: v[5], corriente: v[6], raw: v[7] || null, t3: v[8] || null, c3: v[9] || null, porA: v[10] === 1 }; }); }
   function pintarTabla(D) {
     var pD = actual; cargarDisp(pD, function () { if (actual === pD && vista === 'vivo' && ultimo && tipoDe(ultimo.datos) === 'tabla') pintarTabla(ultimo.datos); });
     var F = pozosDe(D), nM = 0, nP = 0, nA = 0, q = 0, ps = 0, np = 0;
@@ -1364,7 +1417,7 @@ h2{color:#0a2450}
         (cr ? '<div class="pzc">🔔 Cambió ' + hhmm(cr.t) + ': ' + flecha(cr.de, cr.a, cr.rde, cr.ra) + '</div>' : '') +
         '<div class="pzh"><b>' + esc(f.pozo) + '</b><span class="est" style="background:' + ec + '22;color:' + (f.e === 2 ? '#8a5a00' : ec) + '">' + esc(txE(f.e, f.raw)) + '</span>' + '</div>' + (f.al ? camino(f.al) : '') + barraDisp(dispDe(actual, f.pozo)) +
         '<div class="tms">' + met('Presión', f.presion, 'mca', 2) + met('Caudal', f.caudal, 'm³/h') + met('Cloro', f.cloro, 'l') + '</div>' +
-        elec(f) + '<div class="pzv">Ver historial ›</div></div>';
+        elec(f) + (f.porA ? '<div class="porA">Estado según corriente (el portal dice parado)</div>' : '') + '<div class="pzv">Ver historial ›</div></div>';
     }).join('');
     $('app').innerHTML = avisoViejo() + '<div class="kpis">' +
       kpi(ICO.pozo, '#e3f0fb', '#1565c0', 'Pozos', f1(F.length)) +
