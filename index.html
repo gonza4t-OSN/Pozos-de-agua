@@ -338,6 +338,7 @@ h2{color:#0a2450}
 @media (min-width:760px){.hctl.tres{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-width:420px){.t3 b{font-size:13px}.cmp .ftri td{font-size:12px;padding-left:2px;padding-right:2px}.cmp .ftri td+td{padding-left:9px}}
 .porA{font-size:11px;color:#4a6584;margin-top:6px}
+@media (max-width:420px){.fps em{font-size:11px;line-height:1.2;display:block}}
 </style>
 </head>
 <body>
@@ -670,7 +671,37 @@ h2{color:#0a2450}
       if (t > d.desde) d.desde = t;
     });
   }
+  /* disponibilidad pozo por pozo desde el 1/12: la calcula Supabase (función scada_disponibilidad). Si no está instalada, se usa la cuenta anterior, por totales */
+  var DSK = 'vgCelular.ds.v1', DS = { p: null, desde: null, t: 0, act: false, no: false, cbs: [], n: 0 };
+  try { var ds0 = JSON.parse(localStorage.getItem(DSK) || 'null'); if (ds0 && ds0.p) { DS.p = ds0.p; DS.desde = ds0.desde; } } catch (e) {}
+  function cargarDS(cb) {
+    if (cb) DS.cbs.push(cb); if (DS.act) return; if (Date.now() - DS.t < 5 * 60000) { DS.cbs = []; return; } DS.act = true; DS.n = 0;
+    function fin() { DS.act = false; DS.t = Date.now(); var c = DS.cbs; DS.cbs = []; c.forEach(function (f) { try { f(); } catch (e) {} }); }
+    function pide() {
+      token().then(function (t) { return fetch(URLB + '/rest/v1/rpc/scada_disponibilidad', { method: 'POST', headers: { apikey: KEY, Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' }, body: '{}' }); })
+        .then(function (r) { if (r.status === 404) DS.no = true; if (!r.ok) throw new Error('Error ' + r.status); return r.json(); })
+        .then(function (j) {
+          if (!j || !Array.isArray(j.p)) throw new Error('respuesta'); if (!j.listo && ++DS.n < 60) return setTimeout(pide, 400);
+          if (j.listo) { DS.p = j.p; DS.desde = j.desde; try { localStorage.setItem(DSK, JSON.stringify({ p: j.p, desde: j.desde })); } catch (e) {} } fin();
+        }).catch(function () { fin(); });
+    }
+    pide();
+  }
+  function dsDe(pant, keys) {
+    if (DS.no || !DS.p) return null; var T = 0, G = 0, N = 0, P = 0, O = 0, vg = pant === VG, D = (ultimo && ultimo.datos) || {};
+    DS.p.forEach(function (x) {
+      var b = codigoDe(x.pantalla), ti = /bater/i.test(x.pantalla) ? 'bat' : 'red';
+      if (vg ? keys && keys.indexOf(depDe(b)) < 0 : b !== codigoDe(pant) || keys && !keys.some(function (k) { return grupoDe(k, D) === ti; })) return;
+      T += x.t; G += x.g; N += x.n; P += x.p; O += x.o || 0;
+    });
+    if (!T) return null;
+    return { gw: (T - G) * 100 / T, nodo: (T - N) * 100 / T, pme: (T - P) * 100 / T, com: Math.max(0, T - G - N - P - O) * 100 / T, otro: O * 100 / T, ini: new Date(DS.desde + 'T00:00:00').getTime() };
+  }
   function cargarAgg(pant, cb) {
+    if (DS.no || (DS.t && !DS.act && !dsDe(pant, null))) return cargarAggV(pant, cb);
+    cargarDS(function () { if (DS.no || !dsDe(pant, null)) cargarAggV(pant, cb); else if (cb) cb(); });
+  }
+  function cargarAggV(pant, cb) {
     var d = AGG[pant] || (AGG[pant] = { desde: 0, ini: 0, g: {} }), c = aggCarga[pant];
     if (c && (c.on || Date.now() - c.t < 60000)) return; aggCarga[pant] = { on: true, t: Date.now() };
     var q = qP(pant) + 'select=ts,datos&order=ts.asc' + (d.desde ? '&ts=gt.' + encodeURIComponent(new Date(d.desde).toISOString()) : ''), todo = [];
@@ -687,7 +718,7 @@ h2{color:#0a2450}
     if (!T) return null;
     return { gw: (T - G) * 100 / T, nodo: (T - N) * 100 / T, pme: TP ? (TP - P) * 100 / TP : null, com: Math.max(0, T - G - N - P) * 100 / T, ini: d.ini };
   }
-  function aggDe(pant, keys) { return calcAgg(AGG[pant], keys, Date.now()); }
+  function aggDe(pant, keys) { return dsDe(pant, keys) || calcAgg(AGG[pant], keys, Date.now()); }
   function chipComD(d, x) {
     var ahora = x && x.total != null ? ' <em>(ahora ' + f1(sinCom(x)) + ' de ' + f1(x.total) + ' sin com.)</em>' : '';
     if (!d) return '<div class="dcom"><span>Disponibilidad de comunicación' + ahora + '</span><b style="color:#6b829a">calculando…</b></div>';
@@ -725,10 +756,10 @@ h2{color:#0a2450}
       (function () {
         var fc = sinCom(g), dC = aT ? aT.com : null, cC = dC == null ? '#6b829a' : colDisp(dC);
         function paso(tt, n, d, m) { var c = d == null ? '#6b829a' : colFalla(d), bg = d == null ? '#eef3f8' : d <= 5 ? '#e6f6ed' : d <= 20 ? '#fdf1d8' : '#fdeaea';
-          return '<button class="fps" data-f="' + m + '" style="background:' + bg + '"><span>' + tt + '</span><b style="color:' + c + '">' + (n == null ? '–' : f1(n)) + '</b><em>' + (d == null ? (aT ? 'ahora' : 'calculando…') : fP(d)) + '</em></button>'; }
+          return '<button class="fps" data-f="' + m + '" style="background:' + bg + '"><span>' + tt + '</span><b style="color:' + c + '">' + (n == null ? '–' : f1(n)) + '</b><em>' + (d == null ? (aT ? 'ahora' : 'calculando…') : fP(d) + ' del tiempo') + '</em></button>'; }
         return '<div class="fcard" style="border-left-color:' + cC + ';color:' + cC + '"><button class="fctop" data-f="dcom">' + senal(dC) + '<span class="fct"><span>Disponibilidad de comunicación</span><b style="color:' + cC + '">' + (dC == null ? '<small>calculando…</small>' : fP(dC)) + '</b></span><em>' + f1(fc) + ' de ' + f1(g.total) + ' pozos<br>sin comunicación ›</em></button>' +
           '<div class="fcam">' + paso('Falla gateway', g.fgw, aT ? 100 - aT.gw : null, 'dgw') + '<i></i>' + paso('Falla nodo', g.fnodo, aT ? 100 - aT.nodo : null, 'dnodo') + '<i></i>' + paso('Falla PME', g.fpme, aT && aT.pme != null ? 100 - aT.pme : null, 'dpme') + '</div><div class="fcn">Tocá una falla para ver sus pozos</div></div>' +
-          (aT ? '<div class="hnota" style="margin:-4px 0 10px">El número en cada falla son los pozos actuales. Los porcentajes son por tiempo desde el ' + hhmm(aT.ini, true) + ' (desde que se empezó a registrar).</div>' : '');
+          (aT ? '<div class="hnota" style="margin:-4px 0 10px">El número en cada falla son los pozos actuales. Los porcentajes son por tiempo desde el ' + hhmm(aT.ini, true) + ' (desde que se empezó a registrar).' + (aT.otro >= 0.1 ? ' Otro ' + fP(aT.otro) + ' del tiempo figuró sin comunicación, sin indicar cuál falla.' : '') + '</div>' : '');
       })() +
       '<h2>' + (tipo === 'vg' ? 'Departamentos' : 'Detalle') + '</h2><div class="deps">' +
       grupos.map(function (k, i) { return tipo === 'vg' ? tarjeta(INFO[k].nom, INFO[k].sub, INFO[k].c, D[k], aggDe(pA, [k])).replace('<div class="d">', '<div class="d clic" data-dep="' + k + '">').replace('</small>', ' · ver bases ›</small>') : tarjeta(nombreGrupo(D, k), '', CARD[i % 4], D[k] || {}, aggDe(pA, [k])); }).join('') + '</div>';
