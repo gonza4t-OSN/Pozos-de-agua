@@ -435,9 +435,43 @@ h2{color:#0a2450}
     var ks = Object.keys(COR.c); if (ks.length > 40) COR.c = {}; COR.c[k] = { t: Date.now(), pr: pr }; return pr;
   }
   function pasaPar(x, n) { if (!x || x.parados == null || x.marcha == null) return 0; n = Math.min(n, x.parados); x.parados -= n; x.marcha += n; return n; }
+  /* en la Vista Global el portal cuenta de más un parado en Oeste (sus propias pantallas de pozos dan otra cosa): marcha y parados de esos departamentos
+     se cuentan con los pozos si es el último dato, o con las pantallas generales de sus bases si es un período */
+  var DEP_CONTAR = ['oeste'];
+  function depPone(D, dep, m, pa, o) {
+    var x = D && D[dep], g = D && D.global; if (!x || x.total == null || x.marcha == null || x.parados == null || m + pa + o !== x.total) return false;
+    if (g && g.marcha != null && g.parados != null) { g.marcha += m - x.marcha; g.parados += pa - x.parados; if (g.fs != null) g.fs += o - (x.fs || 0); }
+    x.marcha = m; x.parados = pa; x.fs = o; return true;
+  }
+  function conPant() { return pantallas.length ? Promise.resolve(pantallas) : listarPantallas().then(function (l) { return valida(l || []); }).catch(function () { return []; }); }
+  function depPozos(row, dep, PL) {
+    var t = new Date(row.ts).getTime(), L = PL.map(function (x) { return x.pantalla; }).filter(function (q) { return esPozos(q) && depDe(codigoDe(q)) === dep; }); if (!L.length) return Promise.resolve(false);
+    return Promise.all(L.map(function (q) { return get('scada_vista_global', qP(q) + 'select=ts,pozos:datos->pozos&order=ts.desc&limit=1'); })).then(function (A) {
+      var c = [0, 0, 0, 0], v = {}, viejo = false;
+      A.forEach(function (a) { var f = a && a[0]; if (!f || Math.abs(t - new Date(f.ts).getTime()) > 91 * 60000) { viejo = true; return; } var Z = f.pozos || (f.datos && f.datos.pozos) || {}; for (var z in Z) if (!v[z]) { v[z] = 1; c[Z[z][0] === 1 ? 1 : Z[z][0] === 2 ? 2 : 3]++; } });
+      return !viejo && depPone(row.datos, dep, c[1], c[2], c[3]);
+    }).catch(function () { return false; });
+  }
+  function depBases(rows, dep, PL) {
+    var d = new Date(rows[0].ts).getTime() - 90 * 60000, h = new Date(rows[rows.length - 1].ts).getTime() + 60000, L = PL.map(function (x) { return x.pantalla; }).filter(function (q) { return !esPozos(q) && q !== VG && q === baseDe(q) && depDe(codigoDe(q)) === dep; });
+    return Promise.all(L.map(function (q) {
+      var u = qP(q) + 'select=ts,datos&ts=gte.' + encodeURIComponent(new Date(d).toISOString()) + '&ts=lte.' + encodeURIComponent(new Date(h).toISOString()) + '&order=ts.' + (rows.length === 1 ? 'desc&limit=1' : 'asc'), todo = [];
+      function pag(i) { return get('scada_vista_global', u, i + '-' + (i + 999)).then(function (a) { todo = todo.concat(a); return a.length === 1000 && todo.length < 20000 ? pag(i + 1000) : todo; }); }
+      return (rows.length === 1 ? get('scada_vista_global', u) : pag(0)).then(function (a) { return a.map(function (f) { var D = f.datos || {}, m = 0, pa = 0, o = 0, n = 0; gruposDe(D).forEach(function (k) { var x = D[k] || {}; if (x.total == null) return; n += x.total; m += x.marcha || 0; pa += x.parados || 0; o += x.fs || 0; }); return [new Date(f.ts).getTime(), m, pa, o, n]; }).filter(function (z) { return z[4] > 0 && z[1] + z[2] + z[3] === z[4]; }); });
+    })).then(function (S) {
+      var J = S.map(function () { return -1; });
+      rows.forEach(function (r) { var t = new Date(r.ts).getTime() + 60000, m = 0, pa = 0, o = 0; S.forEach(function (s, i) { while (J[i] + 1 < s.length && s[J[i] + 1][0] <= t) J[i]++; var z = s[J[i]]; if (z && t - z[0] <= 91 * 60000) { m += z[1]; pa += z[2]; o += z[3]; } }); depPone(r.datos, dep, m, pa, o); });
+    }).catch(function () {});
+  }
   function corrige(p, rows) {
+    if (p !== VG || !rows.length) return corrigeC(p, rows);
+    var L = DEP_CONTAR.filter(function (k) { var x = (rows[rows.length - 1].datos || {})[k]; return x && x.total; }), saltar = [];
+    if (!L.length) return corrigeC(p, rows);
+    return conPant().then(function (PL) { return Promise.all(L.map(function (k) { return (rows.length === 1 ? depPozos(rows[0], k, PL) : Promise.resolve(false)).then(function (ok) { if (ok) { saltar.push(k); return; } return depBases(rows, k, PL); }); })); }).then(function () { return corrigeC(p, rows, saltar); });
+  }
+  function corrigeC(p, rows, saltar) {
     var vg = p === VG; if (!rows.length || esPozos(p)) return Promise.resolve(rows);
-    var L = COR.p.filter(function (x) { return vg || codigoDe(x) === codigoDe(p); }); if (!L.length) return Promise.resolve(rows);
+    var L = COR.p.filter(function (x) { return vg ? !saltar || saltar.indexOf(depDe(codigoDe(x))) < 0 : codigoDe(x) === codigoDe(p); }); if (!L.length) return Promise.resolve(rows);
     var d = new Date(rows[0].ts).getTime(), h = new Date(rows[rows.length - 1].ts).getTime();
     return Promise.all(L.map(function (x) { return corCuenta(x, d, h); })).then(function (S) {
       S.forEach(function (s, i) {
