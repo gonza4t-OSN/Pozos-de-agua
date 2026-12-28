@@ -320,7 +320,7 @@ h2{color:#0a2450}
 .hpanel.max{top:0;bottom:0;left:0;right:0;width:auto;margin:0;max-height:none;border-radius:0;animation:none}.hpanel.max .hcab{border-radius:0}.hpanel.max .hcont{flex:1}
 #gAmpl{position:fixed;inset:0;z-index:30;background:rgba(11,45,90,.55);padding:12px;display:flex;align-items:center}#gAmpl .gr{flex:1;margin:0;padding:12px}#gAmpl .grt{font-size:16px}
 @media (max-width:520px){.per label{grid-column:1/-1;flex-direction:row;align-items:center;font-size:13px}.per label input{flex:1}.per .rotpe{width:52px;flex:none}}
-@media (min-width:760px){.per{grid-template-columns:210px 210px auto auto;justify-content:start}}
+@media (min-width:760px){.per{grid-template-columns:210px 210px auto auto auto;justify-content:start}}@media (max-width:759px){.per #pVer{grid-column:1/-1}}
 @media (min-width:900px){#hoja .hpanel.max .grs{grid-template-columns:repeat(2,minmax(0,1fr));gap:0 10px}}
 
 /* historial del pozo: tarjetas de estado y acumulado del mes */
@@ -429,7 +429,7 @@ h2{color:#0a2450}
     if (C && Date.now() - C.t < 60000) return C.pr;
     var q = qP(p) + 'select=ts,pozos:datos->pozos&ts=lte.' + encodeURIComponent(new Date(h + 60000).toISOString()), todo = [];
     function pag(i) { return get('scada_vista_global', q + '&ts=gte.' + encodeURIComponent(new Date(d - 90 * 60000).toISOString()) + '&order=ts.asc', i + '-' + (i + 999)).then(function (a) { todo = todo.concat(a); return a.length === 1000 && todo.length < 20000 ? pag(i + 1000) : todo; }); }
-    var pr = (uno ? get('scada_vista_global', q + '&order=ts.desc&limit=1') : pag(0)).then(function (a) {
+    var pr = (uno ? get('scada_vista_global', q + '&order=ts.desc&limit=1') : h - d > 3 * 864e5 ? muestra(p, d - 90 * 60000, h).catch(function () { return pag(0); }) : pag(0)).then(function (a) {
       return a.map(function (r) { var n = 0, P = r.pozos || (r.datos && r.datos.pozos) || {}; for (var z in P) if (P[z] && P[z][10] === 1) n++; return [new Date(r.ts).getTime(), n]; });
     }).catch(function () { return []; });
     var ks = Object.keys(COR.c); if (ks.length > 40) COR.c = {}; COR.c[k] = { t: Date.now(), pr: pr }; return pr;
@@ -457,7 +457,7 @@ h2{color:#0a2450}
     return Promise.all(L.map(function (q) {
       var u = qP(q) + 'select=ts,datos&ts=gte.' + encodeURIComponent(new Date(d).toISOString()) + '&ts=lte.' + encodeURIComponent(new Date(h).toISOString()) + '&order=ts.' + (rows.length === 1 ? 'desc&limit=1' : 'asc'), todo = [];
       function pag(i) { return get('scada_vista_global', u, i + '-' + (i + 999)).then(function (a) { todo = todo.concat(a); return a.length === 1000 && todo.length < 20000 ? pag(i + 1000) : todo; }); }
-      return (rows.length === 1 ? get('scada_vista_global', u) : pag(0)).then(function (a) { return a.map(function (f) { var D = f.datos || {}, m = 0, pa = 0, o = 0, n = 0; gruposDe(D).forEach(function (k) { var x = D[k] || {}; if (x.total == null) return; n += x.total; m += x.marcha || 0; pa += x.parados || 0; o += x.fs || 0; }); return [new Date(f.ts).getTime(), m, pa, o, n]; }).filter(function (z) { return z[4] > 0 && z[1] + z[2] + z[3] === z[4]; }); });
+      return (rows.length === 1 ? get('scada_vista_global', u) : h - d > 3 * 864e5 ? muestra(q, d, h).catch(function () { return pag(0); }) : pag(0)).then(function (a) { return a.map(function (f) { var D = f.datos || {}, m = 0, pa = 0, o = 0, n = 0; gruposDe(D).forEach(function (k) { var x = D[k] || {}; if (x.total == null) return; n += x.total; m += x.marcha || 0; pa += x.parados || 0; o += x.fs || 0; }); return [new Date(f.ts).getTime(), m, pa, o, n]; }).filter(function (z) { return z[4] > 0 && z[1] + z[2] + z[3] === z[4]; }); });
     })).then(function (S) {
       var J = S.map(function () { return -1; });
       rows.forEach(function (r) { var t = new Date(r.ts).getTime() + 60000, m = 0, pa = 0, o = 0; S.forEach(function (s, i) { while (J[i] + 1 < s.length && s[J[i] + 1][0] <= t) J[i]++; var z = s[J[i]]; if (z && t - z[0] <= 91 * 60000) { m += z[1]; pa += z[2]; o += z[3]; } }); depPone(r.datos, dep, m, pa, o); });
@@ -492,7 +492,11 @@ h2{color:#0a2450}
   function rango(p, desde, hasta) {
     var q = qP(p) + 'select=ts,datos&ts=gte.' + encodeURIComponent(new Date(desde).toISOString()) + '&ts=lte.' + encodeURIComponent(new Date(hasta).toISOString()) + '&order=ts.asc', todo = [];
     function pag(i) { return get('scada_vista_global', q, i + '-' + (i + 999)).then(function (a) { todo = todo.concat(a); if (a.length === 1000 && todo.length < 20000) return pag(i + 1000); return todo; }); }
-    return pag(0).then(function (a) { return corrige(p, a); });
+    return (hasta - desde > 3 * 864e5 && !esPozos(p) ? muestra(p, desde, hasta).catch(function () { return pag(0); }) : pag(0)).then(function (a) { return corrige(p, a); });
+  }
+  /* períodos de más de 3 días: un registro cada 10 o 20 minutos, así el mes entero abre rápido y no se corta en los últimos días */
+  function muestra(p, d, h) {
+    return get('rpc/scada_muestra', 'pa=' + encodeURIComponent(origen(p)) + '&d=' + encodeURIComponent(new Date(d).toISOString()) + '&h=' + encodeURIComponent(new Date(h).toISOString()) + '&m=' + (h - d > 14 * 864e5 ? 20 : 10)).then(function (a) { if (!Array.isArray(a)) throw new Error('muestra'); if (esPozos(p)) a.forEach(function (r) { marchaPorCorriente(r, p); }); return a; });
   }
   function previa(p, desde) { return get('scada_vista_global', qP(p) + 'select=ts,datos&ts=lt.' + encodeURIComponent(new Date(desde).toISOString()) + '&order=ts.desc&limit=1').then(function (a) { return corrige(p, a); }).then(function (a) { return a[0] || null; }); }
   /* lista de pantallas con datos: usa la vista scada_pantallas; si no existe, mira los últimos registros */
@@ -827,17 +831,18 @@ h2{color:#0a2450}
   var hoja = { m: null };
   /* ---------- período del historial (Desde / Hasta), maximizar y ampliar un gráfico ---------- */
   var PER = { fijo: false, desde: 0, hasta: 0, max: false, n: 0 }, MAXDIAS = 31, hojaPinta = null, grafMax = null;
-  function perReset() { PER.fijo = false; }
+  function perReset() { PER.fijo = false; PER.mes = false; }
   function perCalc() { if (!PER.fijo) { PER.hasta = Date.now(); PER.desde = PER.hasta - 864e5; } }
   function perHtml() {
     perCalc(); var mx = aLocal(Date.now());
     return '<div class="per"><label><span class="rotpe">Desde</span><input type="datetime-local" id="pD" max="' + mx + '" value="' + aLocal(PER.desde) + '"></label><label><span class="rotpe">Hasta</span><input type="datetime-local" id="pH" max="' + mx + '" value="' + aLocal(PER.hasta) + '"></label>' +
-      '<button class="perv" id="pVer">Ver</button><button class="per24' + (PER.fijo ? '' : ' on') + '" id="p24">' + (PER.fijo ? 'Volver a 24 h' : 'Últimas 24 h') + '</button><div class="perr" id="pErr" aria-live="polite"></div></div>';
+      '<button class="perv" id="pVer">Ver</button><button class="per24' + (PER.fijo ? '' : ' on') + '" id="p24">' + (PER.fijo ? 'Volver a 24 h' : 'Últimas 24 h') + '</button><button class="per24' + (PER.fijo && PER.mes ? ' on' : '') + '" id="pMes">Este mes</button><div class="perr" id="pErr" aria-live="polite"></div></div>';
   }
   function perAtar(abrir) {
     var err = function (t) { $('pErr').textContent = t; };
     $('pD').oninput = $('pH').oninput = function () { err(''); };
-    $('p24').onclick = function () { PER.fijo = false; abrir(); };
+    $('p24').onclick = function () { PER.fijo = false; PER.mes = false; abrir(); };
+    $('pMes').onclick = function () { var n = new Date(); PER.hasta = n.getTime(); PER.desde = Math.max(new Date(n.getFullYear(), n.getMonth(), 1).getTime(), PER.hasta - 31 * 864e5 + 60000); PER.fijo = true; PER.mes = true; abrir(); };
     $('pVer').onclick = function () {
       var a = new Date($('pD').value).getTime(), b = new Date($('pH').value).getTime(), ya = Date.now();
       if (isNaN(a) || isNaN(b)) return err('Completá el día y la hora en Desde y en Hasta.');
@@ -845,7 +850,7 @@ h2{color:#0a2450}
       if (b > ya) b = ya;
       if (a >= b) return err('Desde tiene que ser anterior a Hasta.');
       if (b - a > (MAXDIAS + 0.05) * 864e5) return err('Elegí hasta ' + MAXDIAS + ' días por vez.');
-      PER.fijo = true; PER.desde = a; PER.hasta = b; abrir();
+      PER.fijo = true; PER.mes = false; PER.desde = a; PER.hasta = b; abrir();
     };
   }
   function perNota(rows) {
