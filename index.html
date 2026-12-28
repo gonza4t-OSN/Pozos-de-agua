@@ -429,7 +429,7 @@ h2{color:#0a2450}
     if (C && Date.now() - C.t < 60000) return C.pr;
     var q = qP(p) + 'select=ts,pozos:datos->pozos&ts=lte.' + encodeURIComponent(new Date(h + 60000).toISOString()), todo = [];
     function pag(i) { return get('scada_vista_global', q + '&ts=gte.' + encodeURIComponent(new Date(d - 90 * 60000).toISOString()) + '&order=ts.asc', i + '-' + (i + 999)).then(function (a) { todo = todo.concat(a); return a.length === 1000 && todo.length < 20000 ? pag(i + 1000) : todo; }); }
-    var pr = (uno ? get('scada_vista_global', q + '&order=ts.desc&limit=1') : h - d > 3 * 864e5 ? muestra(p, d - 90 * 60000, h).catch(function () { return pag(0); }) : pag(0)).then(function (a) {
+    var pr = (uno ? get('scada_vista_global', q + '&order=ts.desc&limit=1') : h - d > 1.5 * 864e5 ? muestra(p, d - 90 * 60000, h).catch(function () { return pag(0); }) : pag(0)).then(function (a) {
       return a.map(function (r) { var n = 0, P = r.pozos || (r.datos && r.datos.pozos) || {}; for (var z in P) if (P[z] && P[z][10] === 1) n++; return [new Date(r.ts).getTime(), n]; });
     }).catch(function () { return []; });
     var ks = Object.keys(COR.c); if (ks.length > 40) COR.c = {}; COR.c[k] = { t: Date.now(), pr: pr }; return pr;
@@ -457,7 +457,7 @@ h2{color:#0a2450}
     return Promise.all(L.map(function (q) {
       var u = qP(q) + 'select=ts,datos&ts=gte.' + encodeURIComponent(new Date(d).toISOString()) + '&ts=lte.' + encodeURIComponent(new Date(h).toISOString()) + '&order=ts.' + (rows.length === 1 ? 'desc&limit=1' : 'asc'), todo = [];
       function pag(i) { return get('scada_vista_global', u, i + '-' + (i + 999)).then(function (a) { todo = todo.concat(a); return a.length === 1000 && todo.length < 20000 ? pag(i + 1000) : todo; }); }
-      return (rows.length === 1 ? get('scada_vista_global', u) : h - d > 3 * 864e5 ? muestra(q, d, h).catch(function () { return pag(0); }) : pag(0)).then(function (a) { return a.map(function (f) { var D = f.datos || {}, m = 0, pa = 0, o = 0, n = 0; gruposDe(D).forEach(function (k) { var x = D[k] || {}; if (x.total == null) return; n += x.total; m += x.marcha || 0; pa += x.parados || 0; o += x.fs || 0; }); return [new Date(f.ts).getTime(), m, pa, o, n]; }).filter(function (z) { return z[4] > 0 && z[1] + z[2] + z[3] === z[4]; }); });
+      return (rows.length === 1 ? get('scada_vista_global', u) : h - d > 1.5 * 864e5 ? muestra(q, d, h).catch(function () { return pag(0); }) : pag(0)).then(function (a) { return a.map(function (f) { var D = f.datos || {}, m = 0, pa = 0, o = 0, n = 0; gruposDe(D).forEach(function (k) { var x = D[k] || {}; if (x.total == null) return; n += x.total; m += x.marcha || 0; pa += x.parados || 0; o += x.fs || 0; }); return [new Date(f.ts).getTime(), m, pa, o, n]; }).filter(function (z) { return z[4] > 0 && z[1] + z[2] + z[3] === z[4]; }); });
     })).then(function (S) {
       var J = S.map(function () { return -1; });
       rows.forEach(function (r) { var t = new Date(r.ts).getTime() + 60000, m = 0, pa = 0, o = 0; S.forEach(function (s, i) { while (J[i] + 1 < s.length && s[J[i] + 1][0] <= t) J[i]++; var z = s[J[i]]; if (z && t - z[0] <= 91 * 60000) { m += z[1]; pa += z[2]; o += z[3]; } }); depPone(r.datos, dep, m, pa, o); });
@@ -491,12 +491,55 @@ h2{color:#0a2450}
   function ultimaDe(p) { return get('scada_vista_global', qP(p) + 'select=ts,datos&order=ts.desc&limit=1').then(function (a) { return corrige(p, a); }).then(function (a) { return a[0] || null; }); }
   function rango(p, desde, hasta) {
     var q = qP(p) + 'select=ts,datos&ts=gte.' + encodeURIComponent(new Date(desde).toISOString()) + '&ts=lte.' + encodeURIComponent(new Date(hasta).toISOString()) + '&order=ts.asc', todo = [];
-    function pag(i) { return get('scada_vista_global', q, i + '-' + (i + 999)).then(function (a) { todo = todo.concat(a); if (a.length === 1000 && todo.length < 20000) return pag(i + 1000); return todo; }); }
-    return (hasta - desde > 3 * 864e5 && !esPozos(p) ? muestra(p, desde, hasta).catch(function () { return pag(0); }) : pag(0)).then(function (a) { return corrige(p, a); });
+    function pag(i) { return get('scada_vista_global', q, i + '-' + (i + 999)).then(function (a) { todo = todo.concat(a); if (a.length < 1000 || todo.length >= 20000) return todo; return hasta - desde > 1.5 * 864e5 ? tanda(i + 1000) : pag(i + 1000); }); }
+    /* períodos largos de un pozo: de a 5 páginas a la vez */
+    function tanda(i) {
+      return Promise.all([0, 1, 2, 3, 4].map(function (k) { return get('scada_vista_global', q, (i + k * 1000) + '-' + (i + k * 1000 + 999)).catch(function (e) { if (/Error 416/.test(String(e && e.message))) return []; throw e; }); })).then(function (L) { L.forEach(function (a) { todo = todo.concat(a); }); return L[4].length === 1000 && todo.length < 20000 ? tanda(i + 5000) : todo.slice(0, 20000); });
+    }
+
+    return (hasta - desde > 1.5 * 864e5 && !esPozos(p) ? muestra(p, desde, hasta).catch(function () { return pag(0); }) : pag(0)).then(function (a) { return corrige(p, a); });
   }
-  /* períodos de más de 3 días: un registro cada 10 o 20 minutos, así el mes entero abre rápido y no se corta en los últimos días */
+  /* períodos largos: usa el resumen de Supabase (un dato cada 20 minutos). Se guarda en el navegador y se precarga al entrar; después solo se pide lo nuevo */
+  var SER = { m: {}, pr: {}, db: null, no: false };
+  function serDB() {
+    if (!SER.db) SER.db = new Promise(function (ok) { try { var q = indexedDB.open('vgCelular', 1); q.onupgradeneeded = function () { q.result.createObjectStore('serie'); }; q.onsuccess = function () { ok(q.result); }; q.onerror = q.onblocked = function () { ok(null); }; } catch (e) { ok(null); } });
+    return SER.db;
+  }
+  function serLee(k) { return serDB().then(function (d) { return d ? new Promise(function (ok) { try { var q = d.transaction('serie').objectStore('serie').get(k); q.onsuccess = function () { ok(q.result || null); }; q.onerror = function () { ok(null); }; } catch (e) { ok(null); } }) : null; }).catch(function () { return null; }); }
+  function serGuarda(k, v) { serDB().then(function (d) { if (d) try { d.transaction('serie', 'readwrite').objectStore('serie').put(v, k); } catch (e) {} }); }
+  function serBorra() { SER.m = {}; return serDB().then(function (d) { if (d) try { d.transaction('serie', 'readwrite').objectStore('serie').clear(); } catch (e) {} }); }
+  function serPide(p, d, h) {
+    return token().then(function (t) { return fetch(URLB + '/rest/v1/rpc/scada_serie', { method: 'POST', headers: { apikey: KEY, Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' }, body: JSON.stringify({ pa: origen(p), d: new Date(d).toISOString(), h: new Date(h).toISOString() }) }); })
+      .then(function (r) { if (r.status === 404) SER.no = true; if (!r.ok) throw new Error('Error ' + r.status); return r.json(); }).then(function (a) { if (!Array.isArray(a)) throw new Error('serie'); return a; });
+  }
+  /* trae (o pone al día) los últimos 32 días de una pantalla */
+  function serie32(p) {
+    if (SER.no) return Promise.reject(new Error('sin resumen')); if (SER.pr[p]) return SER.pr[p];
+    var marca = ''; try { marca = localStorage.getItem('vgCelular.hist.v1') || ''; } catch (e) {}
+    var k = (S.usuario || '') + '|' + MIDEP + '|' + p, ya = Date.now(), ini = ya - 32 * 864e5;
+    var pr = (SER.m[k] ? Promise.resolve(SER.m[k]) : serLee(k)).then(function (c) {
+      if (c && c.marca !== marca) c = null; if (c && ya - c.t < 10 * 60000) return c;
+      var de = c && c.rows.length ? new Date(c.rows[c.rows.length - 1].ts).getTime() - 40 * 60000 : ini;
+      return serPide(p, de, ya).then(function (a) {
+        var v = c ? c.rows.filter(function (x) { var t = new Date(x.ts).getTime(); return t >= ini && t < de; }) : [], corte = v.length ? new Date(v[v.length - 1].ts).getTime() : 0;
+        return { t: ya, marca: marca, ini: ini, rows: v.concat(a.filter(function (x) { return new Date(x.ts).getTime() > corte; })) };
+      }).then(function (n) { serGuarda(k, n); return n; });
+    }).then(function (c) { SER.m[k] = c; delete SER.pr[p]; return c; }, function (e) { delete SER.pr[p]; throw e; });
+    SER.pr[p] = pr; return pr;
+  }
   function muestra(p, d, h) {
-    return get('rpc/scada_muestra', 'pa=' + encodeURIComponent(origen(p)) + '&d=' + encodeURIComponent(new Date(d).toISOString()) + '&h=' + encodeURIComponent(new Date(h).toISOString()) + '&m=' + (h - d > 14 * 864e5 ? 20 : 10)).then(function (a) { if (!Array.isArray(a)) throw new Error('muestra'); if (esPozos(p)) a.forEach(function (r) { marchaPorCorriente(r, p); }); return a; });
+    return (d >= Date.now() - 32 * 864e5 ? serie32(p).then(function (c) { return c.rows; }) : serPide(p, d, h)).then(function (R) {
+      var a = JSON.parse(JSON.stringify(R.filter(function (x) { var t = new Date(x.ts).getTime(); return t >= d && t <= h; }))); /* copia: después se corrigen los totales */
+      if (esPozos(p)) a.forEach(function (r) { marchaPorCorriente(r, p); }); return a;
+    });
+  }
+  /* al entrar, y con la página quieta, deja listos los totales (y las baterías que hacen falta para corregirlos) */
+  function precarga() {
+    if (SER.no || SER.pre) return; SER.pre = true;
+    conPant().then(function (PL) {
+      var L = [VG].concat(COR.p, PL.map(function (x) { return x.pantalla; }).filter(function (q) { return !esPozos(q) && q !== VG && q.indexOf(' - ') > 0; })), v = {}; L = L.filter(function (q) { if (v[q] || (q !== VG && !baseVisible(codigoDe(q)))) return false; v[q] = 1; return true; });
+      (function sig() { var q = L.shift(); if (!q || SER.no || !S.access) return; serie32(q).catch(function () {}).then(function () { setTimeout(sig, 250); }); })();
+    });
   }
   function previa(p, desde) { return get('scada_vista_global', qP(p) + 'select=ts,datos&ts=lt.' + encodeURIComponent(new Date(desde).toISOString()) + '&order=ts.desc&limit=1').then(function (a) { return corrige(p, a); }).then(function (a) { return a[0] || null; }); }
   /* lista de pantallas con datos: usa la vista scada_pantallas; si no existe, mira los últimos registros */
@@ -621,12 +664,12 @@ h2{color:#0a2450}
   function mirarMarca() {
     get('scada_historial_marca', 'select=v&limit=1').then(function (r) {
       var v = r && r[0] && r[0].v, k = 'vgCelular.hist.v1', g = null; if (!v) return; try { g = localStorage.getItem(k); } catch (e) { return; }
-      if (g === v) return; try { localStorage.setItem(k, v); if (localStorage.getItem(k) !== v) return; [AGGK, PRK, MPK].forEach(function (x) { localStorage.removeItem(x); }); } catch (e) { return; }
+      if (g === v) return; try { localStorage.setItem(k, v); if (localStorage.getItem(k) !== v) return; [AGGK, PRK, MPK].forEach(function (x) { localStorage.removeItem(x); }); serBorra(); } catch (e) { return; }
       location.reload();
     }).catch(function () {});
   }
   function iniciar() {
-    mirarMarca();
+    mirarMarca(); setTimeout(precarga, 5000);
     get('scada_usuarios', 'select=departamento&limit=1').then(function (a) {
       var d = a && a[0] && a[0].departamento; d = /^(oeste|norte|sur)$/.test(d || '') ? d : 'todos';
       if (d !== MIDEP) { MIDEP = d; pintarNav(); if (vista === 'vivo') actualizar(); }
@@ -1741,7 +1784,7 @@ h2{color:#0a2450}
       if (vista === 'vivo') { pintarVivo(); actualizar(); } else pintarHist();
     };
   });
-  $('salir').onclick = function () { if (confirm('¿Cerrar sesión?')) { S = { url: S.url, key: S.key, usuario: S.usuario }; guardar(); pantallaLogin(); } };
+  $('salir').onclick = function () { if (confirm('¿Cerrar sesión?')) { serBorra(); SER.pre = false; S = { url: S.url, key: S.key, usuario: S.usuario }; guardar(); pantallaLogin(); } };
   if (URLB && KEY && S.refresh) iniciar(); else pantallaLogin();
 })();
 </script>
