@@ -1324,7 +1324,7 @@ h2{color:#0a2450}
     });
   }
 
-  var PROD = 'Producción', PRK = 'vgCelular.prod.v7', PR = { cache: {}, cargando: false, prog: '', mesSel: 0, filtro: 'todos', busca: '', t: 0, abiertas: {} };
+  var PROD = 'Producción', PRK = 'vgCelular.prod.v8', PR = { cache: {}, cargando: false, prog: '', mesSel: 0, filtro: 'todos', busca: '', t: 0, abiertas: {} };
   try { PR.cache = JSON.parse(localStorage.getItem(PRK) || '{}') || {}; } catch (e) { PR.cache = {}; }
   function mesClave(off) { var d = new Date(); d.setDate(1); d.setHours(0, 0, 0, 0); d.setMonth(d.getMonth() - off); return d; }
   function prodGuardar() { try { var c = {}, k0 = ymd(mesClave(0)), k1 = ymd(mesClave(1)); [k0, k1].forEach(function (k) { if (PR.cache[k]) c[k] = PR.cache[k]; }); PR.cache = c; localStorage.setItem(PRK, JSON.stringify(c)); } catch (e) {} }
@@ -1368,25 +1368,62 @@ h2{color:#0a2450}
     });
     return out;
   }
+  /* horas y volumen del mes: los calcula Supabase (función scada_produccion) y acá llega solo el resultado de cada pozo.
+     Si la función no está instalada se leen los registros por partes, siguiendo la fecha */
+  var PRNO = false;
+  function prodPide(ini, fin, pant, avance) {
+    var n = 0, f = function (d) { return ymd(d) + '-01'; };
+    function pide() {
+      return token().then(function (t) { return fetch(URLB + '/rest/v1/rpc/scada_produccion', { method: 'POST', headers: { apikey: KEY, Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' }, body: JSON.stringify({ ini: f(ini), fin: f(fin), pa: pant ? origen(pant) : null }) }); })
+        .then(function (r) {
+          if (r.status === 404) { PRNO = true; throw new Error('sin funcion'); }
+          if (r.status === 401) { S.access = null; guardar(); throw new Error('sesion'); }
+          if (!r.ok) return r.text().then(function (t) { throw new Error('Error ' + r.status + ': ' + t.slice(0, 150)); }); return r.json();
+        }).then(function (j) {
+          if (j.listo) return j; if (++n > 90) throw new Error('la cuenta tarda demasiado'); if (avance) avance(j);
+          return new Promise(function (ok) { setTimeout(ok, 300); }).then(pide);
+        });
+    }
+    return pide();
+  }
+  function prodArma(M, j) {
+    M.pz = {}; M.desde = Math.min(new Date(j.hasta).getTime(), M.fin);
+    j.pozos.forEach(function (x) {
+      var pant = canon(x.pant), d = {}; Object.keys(x.d || {}).forEach(function (k) { d[k] = [x.d[k][0] * 1000, x.d[k][1]]; });
+      /* la cuenta ya llega hasta M.desde: totalesProd agrega solo lo que pasó después */
+      M.pz[pant + '|' + x.pozo] = { pant: pant, pozo: x.pozo, h: x.h * 1000, he: x.he * 1000, vol: x.vol, hq: x.hq * 1000, est: x.est * 1000, tt: x.tt * 1000, mt: x.mt * 1000, t: M.desde, cur: x.ce == null ? null : { e: x.ce, q: x.cq }, ok: x.ok, mal: x.mal, conQ: x.conQ, ult: { e: x.ue, raw: x.uraw, q: x.uq }, d: d };
+    });
+  }
+  function prodLee(M, pant, avance) {
+    var filtro = pant ? qP(pant) : 'pantalla=like.' + encodeURIComponent('* - * - *') + '&', todo = 0;
+    function pag() {
+      return get('scada_vista_global', filtro + 'select=pantalla,ts,pozos:datos->pozos&ts=' + (M.desde ? 'gt.' : 'gte.') + encodeURIComponent(M.cur || new Date(M.ini).toISOString()) + '&ts=lt.' + encodeURIComponent(new Date(M.fin).toISOString()) + '&order=ts.asc&limit=1000').then(function (a) {
+        var lleno = a.length === 1000, u = a.length ? a[a.length - 1].ts : null;
+        /* el último instante de una tanda llena puede venir cortado: se deja para la tanda siguiente */
+        if (lleno && a[0].ts !== u) { a = a.filter(function (r) { return r.ts !== u; }); u = a[a.length - 1].ts; }
+        integrarProd(M, a); if (u) M.cur = u; todo += a.length; if (avance) avance(todo); if (lleno) return pag();
+      });
+    }
+    return pag();
+  }
+  function prodTrae(M, pant, avT, avR) {
+    if (PRNO) return prodLee(M, pant, avR);
+    return prodPide(new Date(M.ini), new Date(M.fin), pant, avT).then(function (j) { prodArma(M, j); }, function (e) {
+      if (!PRNO) throw e; M.pz = {}; M.desde = 0; M.cur = null; return prodLee(M, pant, avR);
+    });
+  }
   function cargarProd(silencioso) {
     var off = PR.mesSel, ini = mesClave(off), fin = mesClave(off - 1), k = ymd(ini);
     var M = PR.cache[k] || (PR.cache[k] = { ini: ini.getTime(), fin: fin.getTime(), desde: 0, pz: {} });
     if (PR.cargando || (silencioso && Date.now() - PR.t < 60000)) return; PR.cargando = true; PR.t = Date.now();
-    if (M.desde >= M.fin) { PR.cargando = false; pintarProd(); return; }
-    var desde = M.desde ? new Date(M.desde).toISOString() : ini.toISOString(), op = M.desde ? 'gt.' : 'gte.', todo = 0;
-    var q = 'select=pantalla,ts,pozos:datos->pozos&pantalla=like.' + encodeURIComponent('* - * - *') + '&ts=' + op + encodeURIComponent(desde) + '&ts=lt.' + encodeURIComponent(fin.toISOString()) + '&order=ts.asc';
-    function pag(i) {
-      return get('scada_vista_global', q, i + '-' + (i + 999)).then(function (a) {
-        integrarProd(M, a); todo += a.length; PR.prog = 'Leyendo historial del mes… ' + todo.toLocaleString('es-AR') + ' registros';
-        if (actual === PROD && !silencioso) { var el = $('prProg'); if (el) el.textContent = PR.prog; }
-        if (a.length === 1000) return pag(i + 1000);
-      });
-    }
-    pag(0).then(function () { PR.cargando = false; PR.prog = ''; prodGuardar(); if (actual === PROD) pintarProd(); })
-      .catch(function (e) { PR.cargando = false; PR.prog = 'No se pudo leer: ' + traducir(e); if (actual === PROD) pintarProd(); });
+    function prog(tx) { PR.prog = tx; if (actual === PROD && !silencioso) { var el = $('prProg'); if (el) el.textContent = tx; } }
+    prog('Calculando la producción del mes…');
+    prodTrae(M, null, function (j) { prog('Calculando la producción del mes… ' + (j.pantalla || '')); }, function (n) { prog('Leyendo historial del mes… ' + n.toLocaleString('es-AR') + ' registros'); })
+      .then(function () { PR.cargando = false; PR.prog = ''; prodGuardar(); if (actual === PROD) pintarProd(); if (PR.mesSel !== off) cargarProd(false); })
+      .catch(function (e) { PR.cargando = false; if (String(e.message) === 'sesion') return pantallaLogin('La sesión venció. Ingresá de nuevo.'); PR.prog = 'No se pudo leer: ' + traducir(e); if (actual === PROD) pintarProd(); });
   }
   /* ---------- horas y producción de un pozo, mes a mes y por día (misma cuenta que la pantalla Producción) ---------- */
-  var MPK = 'vgCelular.mesPozo.v2', MP2 = { c: {}, off: 0, carg: {} };
+  var MPK = 'vgCelular.mesPozo.v3', MP2 = { c: {}, off: 0, carg: {} };
   try { MP2.c = JSON.parse(localStorage.getItem(MPK) || '{}') || {}; } catch (e) { MP2.c = {}; }
   function mesGuardar() {
     try { var L = Object.keys(MP2.c).sort(function (a, b) { return (MP2.c[b].uso || 0) - (MP2.c[a].uso || 0); }); L.slice(12).forEach(function (k) { delete MP2.c[k]; }); localStorage.setItem(MPK, JSON.stringify(MP2.c)); } catch (e) {}
@@ -1396,9 +1433,7 @@ h2{color:#0a2450}
     var M = MP2.c[k] || (MP2.c[k] = { ini: ini.getTime(), fin: fin.getTime(), desde: 0, dias: true, pz: {} }); M.uso = Date.now();
     if (C && (C.act || Date.now() - C.t < 60000)) { C.cb = cb; if (!C.act) cb(); return; }
     C = MP2.carg[k] = { act: true, t: Date.now(), cb: cb, err: '' };
-    var q = qP(pant) + 'select=pantalla,ts,pozos:datos->pozos&ts=' + (M.desde ? 'gt.' : 'gte.') + encodeURIComponent(new Date(M.desde || M.ini).toISOString()) + '&ts=lt.' + encodeURIComponent(fin.toISOString()) + '&order=ts.asc';
-    function pag(i) { return get('scada_vista_global', q, i + '-' + (i + 999)).then(function (a) { integrarProd(M, a); if (a.length === 1000) return pag(i + 1000); }); }
-    pag(0).then(function () { C.act = false; C.t = Date.now(); mesGuardar(); C.cb(); }).catch(function (e) { C.act = false; C.t = 0; C.err = traducir(e); C.cb(); });
+    prodTrae(M, pant).then(function () { C.act = false; C.t = Date.now(); mesGuardar(); C.cb(); }).catch(function (e) { C.act = false; C.t = 0; C.err = traducir(e); C.cb(); });
   }
   function mesHtml(pant, pz) {
     var off = MP2.off, ini = mesClave(off), k = ymd(ini) + '|' + pant, M = MP2.c[k], C = MP2.carg[k] || { act: true }, d0 = dispDe(pant, pz), maxOff = 12;
@@ -1787,6 +1822,7 @@ h2{color:#0a2450}
   $('salir').onclick = function () { if (confirm('¿Cerrar sesión?')) { serBorra(); SER.pre = false; S = { url: S.url, key: S.key, usuario: S.usuario }; guardar(); pantallaLogin(); } };
   if (URLB && KEY && S.refresh) iniciar(); else pantallaLogin();
 })();
+
 </script>
 </body>
 </html>
