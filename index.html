@@ -112,7 +112,7 @@ h2{font-size:15px;color:#0b3c6f;margin:16px 0 10px;display:flex;align-items:cent
 .nh{display:flex;gap:10px;align-items:center;padding:10px 12px;background:#fdecea}.notif.solocom .nh{background:#f4ecf7}.nh b{display:block;color:#7a1c1c;font-size:15px}.notif.solocom .nh b{color:#5b2c6f}.nh small{color:#6b829a;font-size:11px}.nbell{font-size:22px;animation:camp 1.2s ease-in-out 3}
 @keyframes camp{0%,100%{transform:rotate(0)}25%{transform:rotate(18deg)}75%{transform:rotate(-18deg)}}
 .nl{padding:4px 0}.ne{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:7px 12px;border-bottom:1px solid #f1f4f8;font-size:13px;border-left:4px solid #e53935;cursor:pointer}.ne.ok{border-left-color:#2bb673}.ne b{min-width:56px;color:#0b3c6f}.ne em{flex-basis:100%;font-style:normal;font-size:11px;color:#6b829a;padding-left:62px}
-.nmas{padding:6px 12px;font-size:12px;color:#6b829a}.ncom{padding:8px 12px;font-size:12px;color:#5b2c6f;background:#faf6fc;border-top:1px solid #eee}
+.ncom{padding:8px 12px;font-size:12px;color:#5b2c6f;background:#faf6fc;border-top:1px solid #eee}
 .nbt{display:flex;justify-content:flex-end;padding:8px 12px}.nbt button{border:0;background:#1565c0;color:#fff;border-radius:16px;padding:7px 16px;font-weight:600}
 .pz.cambio{box-shadow:0 0 0 3px #e53935,0 4px 12px rgba(229,57,53,.25)}.pz.cambio.aok{box-shadow:0 0 0 3px #2bb673,0 4px 12px rgba(43,182,115,.25)}
 .pzc{margin:-4px -4px 8px;padding:5px 8px;border-radius:8px;background:#fdecea;color:#7a1c1c;font-size:12px;font-weight:600;display:flex;flex-wrap:wrap;gap:4px;align-items:center}.pz.aok .pzc{background:#e4f6ec;color:#1f5f3a}
@@ -339,6 +339,13 @@ h2{color:#0a2450}
 @media (max-width:420px){.t3 b{font-size:13px}.cmp .ftri td{font-size:12px;padding-left:2px;padding-right:2px}.cmp .ftri td+td{padding-left:9px}}
 .porA{font-size:11px;color:#4a6584;margin-top:6px}
 @media (max-width:420px){.fps em{font-size:11px;line-height:1.2;display:block}}
+.nsep{flex:none;align-self:center;width:2px;height:22px;border-radius:2px;background:#9db8d6;margin:0 2px}
+.d.gris .cab{background:#8fa1b5}.d.gris .cuerpo{color:#5b6875;font-size:14px;padding:18px 16px}
+@media (max-width:759px){#notif .notif{margin:0 12px 12px}}
+#notif .nh{width:100%;border:0;font:inherit;text-align:left;cursor:pointer;display:flex;align-items:center;gap:12px;min-height:52px}.ntx{flex:1;min-width:0}.ntx b,.ntx small{display:block}.ntx small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.notif.ab .ntx small{white-space:normal}
+.nfl{flex:none;width:10px;height:10px;margin:0 6px 4px;border-right:2.5px solid currentColor;border-bottom:2.5px solid currentColor;transform:rotate(45deg);opacity:.7}.notif.ab .nfl{transform:rotate(-135deg);margin:6px 6px 0}
+#notif .nbt{display:flex;align-items:center;justify-content:space-between;gap:12px}#notif .nbt small{color:#6b829a;font-size:12px}#notif .nbt button{flex:none}
+@media (min-width:760px){.deps.bases{display:flex;flex-wrap:wrap;align-items:flex-start}.deps.bases .d{flex:3 1 360px;margin:0}.deps.bases .d.gris{flex:1 1 170px}}
 </style>
 </head>
 <body>
@@ -366,14 +373,17 @@ h2{color:#0a2450}
   };
   $('fecha').textContent = new Date().toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long' }); fechaCel();
   var COL = { marcha: '#2bb673', parados: '#e8a317', fs: '#9aa5b1' };
-  var INFO = { oeste: { nom: 'Oeste', sub: 'RyPAO', c: '#1565c0' }, norte: { nom: 'Norte', sub: 'RYPAN', c: '#29a9e0' }, sur: { nom: 'Sur', sub: 'RYPAS', c: '#0e8f8f' } };
+  var INFO = { oeste: { nom: 'Oeste', sub: 'RyPAO', c: '#1565c0' }, norte: { nom: 'Norte', sub: 'RyPAN', c: '#29a9e0' }, sur: { nom: 'Sur', sub: 'RyPAS', c: '#0e8f8f' } };
   var PAL = ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17', '#6a4ce2', '#ec4647'];
   var CARD = ['#1565c0', '#29a9e0', '#0e8f8f', '#3a78b0'];
   var BASES = ['PASM', 'PAN', 'PAME', 'PAMR', 'PAO', 'PAMO', 'PAFV', 'PAPP', 'PAA'];
   /* departamento del usuario: 'todos' (ve todo) u 'oeste' / 'norte' / 'sur' (solo su región) */
-  var MIDEP = 'todos';
+  /* USRDEP: departamento al que está limitado el usuario ('todos' = sin límite). MIDEP: el que se está mirando; con la Vista Global abierta y un departamento elegido, es la pantalla de ese departamento */
+  var USRDEP = 'todos', MIDEP = 'todos';
+  function enDep() { return actual === VG && MIDEP !== 'todos'; }
+  function tituloAct() { return enDep() ? INFO[MIDEP].sub : actual; }
   function DEPS() { return MIDEP === 'todos' ? ['oeste', 'norte', 'sur'] : [MIDEP]; }
-  function baseVisible(b) { return MIDEP === 'todos' || (DEP_BASES[MIDEP] || []).indexOf(b) >= 0; }
+  function baseVisible(b) { return USRDEP === 'todos' || (DEP_BASES[USRDEP] || []).indexOf(b) >= 0; }
   var CAMPOS = ['total', 'marcha', 'parados', 'fs', 'caudal', 'presion', 'fgw', 'fnodo', 'fpme'], CI = {}; CAMPOS.forEach(function (c, i) { CI[c] = i; });
   var NOMC = { marcha: 'Marcha', parados: 'Parados', fs: 'Fuera serv.', fgw: 'Falla gateway', fnodo: 'Falla nodo', fpme: 'Falla PME', caudal: 'Caudal', presion: 'Presión', total: 'Total' };
   var EST_TX = ['Sin dato', 'En marcha', 'Parado', 'Otro estado'], EST_COL = ['#c3ccd6', '#2bb673', '#e8a317', '#d64545'];
@@ -516,7 +526,7 @@ h2{color:#0a2450}
   function serie32(p) {
     if (SER.no) return Promise.reject(new Error('sin resumen')); if (SER.pr[p]) return SER.pr[p];
     var marca = ''; try { marca = localStorage.getItem('vgCelular.hist.v1') || ''; } catch (e) {}
-    var k = (S.usuario || '') + '|' + MIDEP + '|' + p, ya = Date.now(), ini = ya - 32 * 864e5;
+    var k = (S.usuario || '') + '|' + USRDEP + '|' + p, ya = Date.now(), ini = ya - 32 * 864e5;
     var pr = (SER.m[k] ? Promise.resolve(SER.m[k]) : serLee(k)).then(function (c) {
       if (c && c.marca !== marca) c = null; if (c && ya - c.t < 10 * 60000) return c;
       var de = c && c.rows.length ? new Date(c.rows[c.rows.length - 1].ts).getTime() - 40 * 60000 : ini;
@@ -601,20 +611,22 @@ h2{color:#0a2450}
   }
   window.addEventListener('resize', ubicarTabs); ubicarTabs();
   function irA(p) {
-    if (!p || p === actual) return; var bAnt = actual === VG || esp(actual) ? null : codigoDe(actual); actual = p;
-    var bNue = actual === VG || esp(actual) ? null : codigoDe(actual); if (bNue !== bAnt) { if ($('notif')) $('notif').innerHTML = ''; AV.mostrado = null; if (bNue && AV.listo) mostrarAviso(bNue, false); } S.ultimaPantalla = p; guardar(); ultimo = null; hR.dep = 'todos'; hT.pozo = 'todos'; tBusca = ''; tFiltro = 'todos';
-    pintarNav(); $('titulo').textContent = actual; window.scrollTo(0, 0);
+    var dep = USRDEP, eraVG = actual === VG; if (/^DEP:/.test(p || '')) { dep = p.slice(4); p = VG; }
+    if (!p || (p === actual && dep === MIDEP)) return; MIDEP = dep; S.ultDep = p === VG ? dep : ''; var bAnt = actual === VG || esp(actual) ? null : codigoDe(actual); actual = p;
+    var bNue = actual === VG || esp(actual) ? null : codigoDe(actual); if (bNue !== bAnt) { if ($('notif')) $('notif').innerHTML = ''; AV.mostrado = null; if (bNue && AV.listo) mostrarAviso(bNue, false); } S.ultimaPantalla = p; guardar(); if (!eraVG || p !== VG) ultimo = null; hR.dep = 'todos'; hT.pozo = 'todos'; tBusca = ''; tFiltro = 'todos';
+    pintarNav(); $('titulo').textContent = tituloAct(); window.scrollTo(0, 0);
     $('tabs').style.display = esp(actual) ? 'none' : 'flex'; if (bAnt === null) quitarMapa();
     if (actual === MAPA) { pintarMapa(); return; }
     if (actual === PROD) { pintarProd(); return; }
-    if (vista === 'vivo') { $('app').innerHTML = '<div class="vacio">Cargando…</div>'; actualizar(); } else { pintarHist(); actualizar(true); }
+    if (vista === 'vivo') { if (ultimo) pintarVivo(); else $('app').innerHTML = '<div class="vacio">Cargando…</div>'; actualizar(); } else { pintarHist(); actualizar(true); }
   }
   var navCentrado = null, navScroll = 0, subScroll = 0;
   function pintarNav() {
     var nv0 = document.querySelector('#nav .nav'); if (nv0) navScroll = nv0.scrollLeft; var nvs0 = document.querySelector('#nav .nav.sub'); if (nvs0) subScroll = nvs0.scrollLeft;
     var porBase = {}; pantallas.forEach(function (x) { if (x.pantalla !== VG) { var c = codigoDe(x.pantalla); (porBase[c] = porBase[c] || []).push(x.pantalla); } });
     var codAct = actual === VG || esp(actual) ? null : codigoDe(actual);
-    var h = '<div class="nav"><button data-p="' + esc(VG) + '"' + (actual === VG ? ' class="act"' : '') + '><svg viewBox="0 0 24 24" class="sopc" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.800"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3.500 9h17M3.500 15h17"/></g></svg>Vista Global</button>' +
+    function bDep(k) { return '<button data-p="DEP:' + k + '"' + (enDep() && MIDEP === k ? ' class="act"' : '') + '>' + INFO[k].sub + '</button>'; }
+    var h = '<div class="nav">' + (USRDEP !== 'todos' ? bDep(USRDEP) : '<button data-p="' + esc(VG) + '"' + (actual === VG && MIDEP === 'todos' ? ' class="act"' : '') + '><svg viewBox="0 0 24 24" class="sopc" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.800"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3.500 9h17M3.500 15h17"/></g></svg>Vista Global</button>' + ['oeste', 'norte', 'sur'].map(bDep).join('')) + '<i class="nsep"></i>' +
       BASES.filter(baseVisible).map(function (b) {
         var lista = porBase[b] || [], gen = lista.filter(function (t) { return t === baseDe(t); })[0] || lista.sort(function (a, b2) { return a.length - b2.length; })[0];
         var nv = AV.listo ? sinVer(b, 'estado').length : 0;
@@ -633,8 +645,8 @@ h2{color:#0a2450}
     });
     /* centrar la base elegida solo de costado (sin mover la página hacia arriba) y solo al cambiar de pantalla */
     var act = document.querySelector('#nav .act'), nvx = document.querySelector('#nav .nav');
-    var nvs = document.querySelector('#nav .nav.sub'), acs = nvs && nvs.querySelector('.act'); if (acs) { if (navCentrado !== actual) subScroll = Math.max(0, acs.offsetLeft - (nvs.clientWidth - acs.offsetWidth) / 2); nvs.scrollLeft = subScroll; }
-    if (act && nvx) { if (navCentrado !== actual) { navCentrado = actual; nvx.scrollLeft = Math.max(0, act.offsetLeft - (nvx.clientWidth - act.offsetWidth) / 2); } else nvx.scrollLeft = navScroll; }
+    var nvs = document.querySelector('#nav .nav.sub'), acs = nvs && nvs.querySelector('.act'); if (acs) { if (navCentrado !== actual + MIDEP) subScroll = Math.max(0, acs.offsetLeft - (nvs.clientWidth - acs.offsetWidth) / 2); nvs.scrollLeft = subScroll; }
+    if (act && nvx) { if (navCentrado !== actual + MIDEP) { navCentrado = actual + MIDEP; nvx.scrollLeft = Math.max(0, act.offsetLeft - (nvx.clientWidth - act.offsetWidth) / 2); } else nvx.scrollLeft = navScroll; }
   }
 
   /* ---------- login ---------- */
@@ -672,12 +684,13 @@ h2{color:#0a2450}
     mirarMarca(); setTimeout(precarga, 5000);
     get('scada_usuarios', 'select=departamento&limit=1').then(function (a) {
       var d = a && a[0] && a[0].departamento; d = /^(oeste|norte|sur)$/.test(d || '') ? d : 'todos';
-      if (d !== MIDEP) { MIDEP = d; pintarNav(); if (vista === 'vivo') actualizar(); }
-      var el = $('titulo'); if (el && MIDEP !== 'todos') document.title = 'Pozos de Agua · ' + INFO[MIDEP].nom;
+      var m = d !== 'todos' ? d : USRDEP !== 'todos' ? 'todos' : MIDEP;
+      if (d !== USRDEP || m !== MIDEP) { USRDEP = d; MIDEP = m; pintarNav(); $('titulo').textContent = tituloAct(); if (vista === 'vivo') actualizar(); }
+      if (USRDEP !== 'todos') document.title = 'Pozos de Agua · ' + INFO[USRDEP].nom;
     }).catch(function () {});
     $('tabs').style.display = 'flex'; $('estado').style.display = 'flex'; $('salir').style.display = 'block'; fechaCel();
-    actual = S.ultimaPantalla || VG; if (esp(actual)) actual = VG; $('titulo').textContent = actual;
-    listarPantallas().then(function (l) { pantallas = valida(l || []); if (actual !== VG && !infoPantalla(actual)) { actual = VG; $('titulo').textContent = actual; } pintarNav(); }).catch(function () { pintarNav(); });
+    actual = S.ultimaPantalla || VG; if (esp(actual)) actual = VG; if (USRDEP === 'todos') MIDEP = actual === VG && INFO[S.ultDep] ? S.ultDep : 'todos'; $('titulo').textContent = tituloAct();
+    listarPantallas().then(function (l) { pantallas = valida(l || []); if (actual !== VG && !infoPantalla(actual)) { actual = VG; $('titulo').textContent = tituloAct(); } pintarNav(); if (enDep() && ultimo && vista === 'vivo') pintarVivo(); }).catch(function () { pintarNav(); });
     actualizar(); cargarAvisos();
     if (!$('notif')) { var nd = document.createElement('div'); nd.id = 'notif'; $('app').parentNode.insertBefore(nd, $('app')); }
     clearInterval(timer); timer = setInterval(function () { fechaCel(); cargarAvisos(); if (vista === 'vivo') actualizar(); else actualizar(true); listarPantallas().then(function (l) { pantallas = l ? valida(l) : pantallas; pintarNav(); }).catch(function () {}); }, 20000);
@@ -839,16 +852,15 @@ h2{color:#0a2450}
         function paso(tt, n, d, m) { var c = d == null ? '#6b829a' : colFalla(d), bg = d == null ? '#eef3f8' : d <= 5 ? '#e6f6ed' : d <= 20 ? '#fdf1d8' : '#fdeaea';
           return '<button class="fps" data-f="' + m + '" style="background:' + bg + '"><span>' + tt + '</span><b style="color:' + c + '">' + (n == null ? '–' : f1(n)) + '</b><em>' + (d == null ? (aT ? 'ahora' : 'calculando…') : fP(d) + ' del tiempo') + '</em></button>'; }
         return '<div class="fcard" style="border-left-color:' + cC + ';color:' + cC + '"><button class="fctop" data-f="dcom">' + senal(dC) + '<span class="fct"><span>Disponibilidad de comunicación</span><b style="color:' + cC + '">' + (dC == null ? '<small>calculando…</small>' : fP(dC)) + '</b></span><em>' + f1(fc) + ' de ' + f1(g.total) + ' pozos<br>sin comunicación ›</em></button>' +
-          '<div class="fcam">' + paso('Falla gateway', g.fgw, aT ? 100 - aT.gw : null, 'dgw') + '<i></i>' + paso('Falla nodo', g.fnodo, aT ? 100 - aT.nodo : null, 'dnodo') + '<i></i>' + paso('Falla PME', g.fpme, aT && aT.pme != null ? 100 - aT.pme : null, 'dpme') + '</div><div class="fcn">Tocá una falla para ver sus pozos</div></div>' +
-          (aT ? '<div class="hnota" style="margin:-4px 0 10px">El número en cada falla son los pozos actuales. Los porcentajes son por tiempo desde el ' + hhmm(aT.ini, true) + ' (desde que se empezó a registrar).' + (aT.otro >= 0.1 ? ' Otro ' + fP(aT.otro) + ' del tiempo figuró sin comunicación, sin indicar cuál falla.' : '') + '</div>' : '');
+          '<div class="fcam">' + paso('Falla gateway', g.fgw, aT ? 100 - aT.gw : null, 'dgw') + '<i></i>' + paso('Falla nodo', g.fnodo, aT ? 100 - aT.nodo : null, 'dnodo') + '<i></i>' + paso('Falla PME', g.fpme, aT && aT.pme != null ? 100 - aT.pme : null, 'dpme') + '</div><div class="fcn">Tocá una falla para ver sus pozos</div></div>';
       })() +
-      '<h2>' + (tipo === 'vg' ? 'Departamentos' : 'Detalle') + '</h2><div class="deps">' +
-      grupos.map(function (k, i) { return tipo === 'vg' ? tarjeta(INFO[k].nom, INFO[k].sub, INFO[k].c, D[k], aggDe(pA, [k])).replace('<div class="d">', '<div class="d clic" data-dep="' + k + '">').replace('</small>', ' · ver bases ›</small>') : tarjeta(nombreGrupo(D, k), '', CARD[i % 4], D[k] || {}, aggDe(pA, [k])); }).join('') + '</div>';
-    $('app').innerHTML = h;
+      '<h2>' + (enDep() ? 'Bases' : vgc ? 'Departamentos' : 'Detalle') + '</h2><div class="deps' + (enDep() ? ' bases' : '') + '">' +
+      (enDep() ? basesHtml(MIDEP) : grupos.map(function (k, i) { return tipo === 'vg' ? tarjeta(INFO[k].nom, INFO[k].sub, INFO[k].c, D[k], aggDe(pA, [k])).replace('<div class="d">', '<div class="d clic" data-dep="' + k + '">').replace('</small>', ' · ver bases ›</small>') : tarjeta(nombreGrupo(D, k), '', CARD[i % 4], D[k] || {}, aggDe(pA, [k])); }).join('')) + '</div>';
+    $('app').innerHTML = h; if (enDep()) { basesAtar(); cargarBases(MIDEP); }
     Array.prototype.forEach.call(document.querySelectorAll('[data-f]'), function (x) { x.onclick = function () { var m = x.getAttribute('data-f'); if (vgc) abrirMetrica(m); else abrirFallas(TIPOF[m], null, codigoDe(pA), pA); }; });
     if (vgc) {
       Array.prototype.forEach.call(document.querySelectorAll('[data-m]'), function (x) { x.onclick = function () { abrirMetrica(x.getAttribute('data-m')); }; });
-      Array.prototype.forEach.call(document.querySelectorAll('[data-dep]'), function (x) { x.onclick = function () { abrirDepto(x.getAttribute('data-dep')); };
+      Array.prototype.forEach.call(document.querySelectorAll('[data-dep]'), function (x) { x.onclick = function () { irA('DEP:' + x.getAttribute('data-dep')); };
         Array.prototype.forEach.call(x.querySelectorAll('[data-fd]'), function (y) { y.onclick = function (ev) { ev.stopPropagation(); var k = x.getAttribute('data-dep'); abrirFallas(+y.getAttribute('data-fd'), [k], null, INFO[k].nom); }; }); });
     }
   }
@@ -980,7 +992,7 @@ h2{color:#0a2450}
   function pintarLista() {
     var c = $('listaF'); if (!c || !listaF) return;
     if (!AV.listo) { c.innerHTML = '<div class="vacio">Cargando los pozos…</div>'; return; }
-    var tipo = listaF.tipo, L = pozosFalla(tipo, listaF.deps, listaF.base), D = (ultimo && ultimo.datos) || {}, n = null, h, ub = '';
+    var tipo = listaF.tipo, L = pozosFalla(tipo, listaF.deps, listaF.base), D = (listaF.base && actual === VG ? ((BD[listaF.base] || {}).r || {}).datos : ultimo && ultimo.datos) || {}, n = null, h, ub = '';
     if (tipo !== 3) (listaF.base ? gruposDe(D) : listaF.deps).forEach(function (k) { var x = D[k]; if (x && x.total != null) n = (n || 0) + (tipo ? x[CAMF[tipo]] || 0 : sinCom(x)); });
     h = '<h2>Pozos con ' + (tipo ? 'falla ' + ALM[tipo] : 'falla de comunicación') + ' ahora · ' + L.length + '</h2>';
     if (!L.length) h += '<div class="vacio">' + (n ? 'Todavía no hay pozos identificados con esta falla.' : 'Ningún pozo tiene esta falla en este momento.') + '</div>';
@@ -995,7 +1007,7 @@ h2{color:#0a2450}
   function abrirFallas(tipo, deps, base, tit) { hoja.m = null; abrirHoja((tipo ? 'Falla ' + ALM[tipo] : 'Sin comunicación') + ' · ' + tit, ''); ponerLista(tipo, deps, base); }
   function abrirMetrica(m, mismo) {
     hoja.m = m; var M = MET[m]; if (!mismo) { perReset(); PER.max = true; }
-    abrirHoja(M.t, '<div id="hjCuerpo"><div class="vacio">Cargando…</div></div>', function () { abrirMetrica(m, true); });
+    abrirHoja(M.t + (enDep() ? ' · ' + INFO[MIDEP].sub : ''), '<div id="hjCuerpo"><div class="vacio">Cargando…</div></div>', function () { abrirMetrica(m, true); });
     if (TIPOF[m] != null) ponerLista(TIPOF[m], DEPS(), null);
     var hasta = PER.hasta, desde = PER.desde, nP = ++PER.n;
     rango(VG, desde, hasta).then(function (rows) { if (nP !== PER.n || !$('hjCuerpo')) return; hojaPinta = function () { cuerpoMetrica(m, rows, desde, hasta); }; hojaPinta(); })
@@ -1016,18 +1028,18 @@ h2{color:#0a2450}
       h += '</div>';
     } else {
       var M = MET[m], pts = ptsG(m);
-      var series = [{ nom: m === 'presion' ? 'Promedio' : 'Total', col: '#0b3c6f', pts: pts }].concat(DEPS().map(function (k) {
+      var series = [{ nom: m === 'presion' ? 'Promedio' : 'Total', col: '#0b3c6f', pts: pts }].concat((enDep() ? [] : DEPS()).map(function (k) {
         return { nom: INFO[k].nom, col: LDEP[k], pts: rows.map(function (r) { return [new Date(r.ts).getTime(), valDe((r.datos || {})[k], m)]; }) };
       }));
       h += grafico(series, M.t, M.u, desde, hasta, M.dec, M.esc);
-      h += '<h2>Por departamento</h2><div class="rss">' + DEPS().map(function (k) {
+      if (!enDep()) h += '<h2>Por departamento</h2><div class="rss">' + DEPS().map(function (k) {
         var v = rows.map(function (r) { return valDe((r.datos || {})[k], m); }).filter(function (x) { return x != null; });
         var a = v[0], b = v[v.length - 1], d = a == null || b == null ? null : Math.round((b - a) * 10) / 10;
         var cl = !d || !M.bueno ? '' : (d * M.bueno > 0 ? 'bien' : 'mal');
         return '<div class="rs"><span><i style="background:' + LDEP[k] + '"></i>' + INFO[k].nom + '</span><b>' + f1(b, M.dec) + ' <small>' + M.u + '</small></b><em class="' + cl + '">' + (d == null ? '' : d === 0 ? 'sin cambio' : (d > 0 ? '▲ +' : '▼ ') + f1(d, M.dec) + ' en el período') + '</em></div>';
       }).join('') + '</div>';
       if (DERIV[m]) {
-        var dP = { desde: 0, ini: 0, g: {} }; integrar(dP, rows); var cP = calcAgg(dP, null, null), esF = m !== 'dcom', vP = cP ? (m === 'dgw' ? 100 - cP.gw : m === 'dnodo' ? 100 - cP.nodo : m === 'dpme' ? (cP.pme == null ? null : 100 - cP.pme) : cP.com) : null, cfP = esF ? colFalla : colDisp;
+        var dP = { desde: 0, ini: 0, g: {} }; integrar(dP, rows); var cP = calcAgg(dP, enDep() ? [MIDEP] : null, null), esF = m !== 'dcom', vP = cP ? (m === 'dgw' ? 100 - cP.gw : m === 'dnodo' ? 100 - cP.nodo : m === 'dpme' ? (cP.pme == null ? null : 100 - cP.pme) : cP.com) : null, cfP = esF ? colFalla : colDisp;
         if (cP && vP != null) h = h.replace(nota, nota + '<div class="dsp g"><span>' + (esF ? 'Falla en el período (por tiempo)' : 'Disponibilidad en el período (por tiempo)') + '</span><b style="color:' + cfP(vP) + '">' + fP(vP) + '</b><div class="dspb"><i style="width:' + Math.max(1, vP) + '%;background:' + cfP(vP) + '"></i></div><small>' + (esF ? '% de pozos con esa falla' : 'Pozos sin falla sobre el total') + ', ponderado por el tiempo. Los gráficos muestran el valor de cada momento.</small></div>');
         var cs = m === 'dgw' ? ['fgw'] : m === 'dnodo' ? ['fnodo'] : m === 'dpme' ? ['fpme'] : ['fgw', 'fnodo', 'fpme'], NM = { fgw: 'Falla gateway', fnodo: 'Falla nodo', fpme: 'Falla PME' };
         var sF = rows.map(function (r) { var t = new Date(r.ts).getTime(), n = 0, hay = false; cs.forEach(function (c) { var v2 = valGlobal(r.datos, c); if (v2 != null) { n += v2; hay = true; } }); return [t, hay ? n : null]; });
@@ -1115,26 +1127,37 @@ h2{color:#0a2450}
       h += '<h2>Cambios</h2>' + listaCats(ev, hasta - desde > 864e5, function () { return ''; });
       DIMG = null; $('hjCuerpo').innerHTML = h; atarTips($('hjCuerpo')); pedirMes(pant, pz);
   }
-  function abrirDepto(k) {
-    var bases = DEP_BASES[k] || [];
-    abrirHoja('Departamento ' + INFO[k].nom + ' · ' + INFO[k].sub, '<div class="hnota">Tocá una base para abrir su pantalla. Los datos de cada base son de la última vez que estuvo abierta en la PC del trabajo.</div><div class="bss" id="bss">' +
-      bases.map(function (b) { return '<div class="bs" data-b="' + b + '"><div class="bsh"><b>' + b + '</b><span class="bsu">Cargando…</span></div><div class="bsd"></div></div>'; }).join('') + '</div>');
-    bases.forEach(function (b) {
-      var lista = pantallas.map(function (x) { return x.pantalla; }).filter(function (t) { return codigoDe(t) === b; });
-      var gen = lista.filter(function (t) { return t === baseDe(t); })[0] || lista.sort(function (a, c) { return a.length - c.length; })[0];
-      var el = document.querySelector('.bs[data-b="' + b + '"]'); if (!el) return;
-      if (!gen) { el.className = 'bs off'; el.querySelector('.bsu').textContent = 'Sin datos todavía'; el.querySelector('.bsd').innerHTML = '<span class="hnota">Abrí esta base en la PC del trabajo con Mi vista activo para que empiece a registrarse.</span>'; return; }
-      el.onclick = function () { cerrarHoja(); irA(gen); };
-      cargarAgg(gen, function () { var bc = el.querySelector('.bcom'); if (bc) bc.innerHTML = chipComD(aggDe(gen, null), el._g); });
-      ultimaDe(gen).then(function (r) {
-        var D = (r && r.datos) || {}, gs = gruposDe(D), g = { total: 0, marcha: 0, parados: 0, fs: 0, caudal: 0, fgw: 0, fnodo: 0 }, ps = 0, np = 0;
-        gs.forEach(function (x) { var v = D[x] || {}; for (var c in g) g[c] += v[c] || 0; if (v.presion != null) { ps += v.presion; np++; } });
-        var min = r ? Math.round((Date.now() - new Date(r.ts).getTime()) / 60000) : null;
-        el._g = g;
-        el.querySelector('b').textContent = gen;
-        el.querySelector('.bsu').textContent = r ? (min < 3 ? 'En vivo' : 'Dato de hace ' + hace(min)) : 'Sin datos';
-        el.querySelector('.bsd').innerHTML = r && gs.length ? '<div class="bsm"><span><i style="background:#2bb673"></i>En marcha <b>' + f1(g.marcha) + '</b></span><span><i style="background:#e8a317"></i>Parados <b>' + f1(g.parados) + '</b></span><span>Caudal <b>' + f1(g.caudal) + '</b> m³/h</span><span>Presión <b>' + (np ? f1(ps / np, 1) : '–') + '</b> mca</span></div><div class="bcom">' + chipComD(aggDe(gen, null), g) + '</div><div class="bsv">Ver base ›</div>' : '<div class="bsv">Ver base ›</div>';
-      }).catch(function () { el.querySelector('.bsu').textContent = ''; });
+  /* bases del departamento elegido: BD guarda lo último leído de cada una y se vuelve a pedir en cada refresco */
+  var BD = {}, BDT = {};
+  function genDe(b) {
+    var l = pantallas.map(function (x) { return x.pantalla; }).filter(function (t) { return codigoDe(t) === b; });
+    return l.filter(function (t) { return t === baseDe(t); })[0] || l.sort(function (a, c) { return a.length - c.length; })[0];
+  }
+  function basesHtml(dep) {
+    var L = (DEP_BASES[dep] || []).map(function (b) {
+      var gen = genDe(b), B = BD[b], r = B && B.r, min = r ? Math.round((Date.now() - new Date(r.ts).getTime()) / 60000) : null, D = (r && r.datos) || {}, gs = gruposDe(D), nom = gen ? baseDe(gen).split(' - ')[1] || '' : '';
+      var gris = function (t) { return { o: 1, h: '<div class="d gris"><div class="cab"><h3>' + b + '</h3><small>' + esc(nom) + '</small></div><div class="cuerpo">' + t + '</div></div>' }; };
+      if (SIN_COM.indexOf(b) >= 0 && (!gen || (B && (!r || min >= 3)))) return gris('Sin pozos comunicados');
+      if (!gen) return gris('Sin datos todavía'); if (!B) return { o: 0, h: gris('Cargando…').h }; if (B.err) return gris('No se pudo leer esta base'); if (!gs.length) return gris('Sin datos todavía');
+      var g = { total: 0, marcha: 0, parados: 0, fs: 0, caudal: 0, fgw: 0, fnodo: 0 }, ps = 0, np = 0, fp = null;
+      gs.forEach(function (k) { var v = D[k] || {}; for (var c in g) g[c] += v[c] || 0; if (v.presion != null) { ps += v.presion; np++; } if (v.fpme != null) fp = (fp || 0) + v.fpme; });
+      g.presion = np ? ps / np : null; g.fpme = fp == null && AV.listo ? pozosFalla(3, null, b).length : fp;
+      return { o: 0, h: tarjeta(b, nom, INFO[dep].c, g, aggDe(gen, null)).replace('<div class="d">', '<div class="d clic" data-base="' + b + '">').replace('</small>', (min >= 30 ? ' · dato de hace ' + hace(min) : '') + ' · ver base ›</small>') };
+    });
+    return L.filter(function (x) { return !x.o; }).concat(L.filter(function (x) { return x.o; })).map(function (x) { return x.h; }).join('');
+  }
+  function basesAtar() {
+    Array.prototype.forEach.call(document.querySelectorAll('[data-base]'), function (x) {
+      var b = x.getAttribute('data-base'); x.onclick = function () { irA(genDe(b)); };
+      Array.prototype.forEach.call(x.querySelectorAll('[data-fd]'), function (y) { y.onclick = function (ev) { ev.stopPropagation(); abrirFallas(+y.getAttribute('data-fd'), null, b, b); }; });
+    });
+  }
+  function cargarBases(dep) {
+    if (!pantallas.length || Date.now() - (BDT[dep] || 0) < 15000) return; BDT[dep] = Date.now();
+    function pone() { var el = document.querySelector('#app .deps.bases'); if (!el || !enDep() || MIDEP !== dep) return; el.innerHTML = basesHtml(dep); basesAtar(); }
+    (DEP_BASES[dep] || []).forEach(function (b) {
+      var gen = genDe(b); if (!gen) return; cargarAgg(gen, pone);
+      ultimaDe(gen).then(function (r) { BD[b] = { r: r }; pone(); }).catch(function () { if (!BD[b]) { BD[b] = { err: 1 }; pone(); } });
     });
   }
 
@@ -1171,17 +1194,20 @@ h2{color:#0a2450}
     var el = $('notif'); if (!el) return; AV.mostrado = b;
     var est = sinVer(b, 'estado').reverse(), com = sinVer(b, 'com').reverse();
     if (!est.length && !com.length) { el.innerHTML = ''; return; }
+    /* cerrado: solo la campana con la cantidad y los nombres de los pozos. Al tocarlo se despliega la lista completa */
+    var ab = AV.todo === b, np = {}; est.forEach(function (e) { np[e.pozo] = 1; }); np = Object.keys(np).sort();
     var lin = function (e) {
       return '<div class="ne' + (e.a === 1 ? ' ok' : ' mal') + '" data-np="' + esc(e.pant) + '|' + esc(e.pozo) + '"><b>' + esc(e.pozo) + '</b>' + flecha(e.de, e.a, e.rde, e.ra) +
         '<em>' + hhmm(e.t) + ' · ' + esc(e.pant.split(' - ').slice(2).join(' - ')) + '</em></div>';
     };
-    el.innerHTML = '<div class="notif' + (est.length ? '' : ' solocom') + '"><div class="nh"><span class="nbell">🔔</span><div><b>' + b + ': ' +
-      (est.length ? est.length + (est.length === 1 ? ' pozo cambió de estado' : ' cambios de estado de pozos') : 'sin cambios de estado') + '</b>' +
-      '<small>Desde la última vez que lo marcaste como visto' + (vistoAv(b) ? ' (' + hhmm(vistoAv(b), true) + ')' : '') + '</small></div></div>' +
-      (est.length ? '<div class="nl">' + est.slice(0, 8).map(lin).join('') + (est.length > 8 ? '<div class="nmas">y ' + (est.length - 8) + ' más…</div>' : '') + '</div>' : '') +
-      (com.length ? '<div class="ncom"><b>Comunicación:</b> ' + com.length + ' evento' + (com.length > 1 ? 's' : '') + ' (' + com.slice(0, 4).map(function (e) { return esc(e.pozo) + ' ' + (e.a === 1 || e.a === 2 ? 'volvió (' + esc(txE(e.a).toLowerCase()) + ')' : esc(txE(e.a, e.ra).toLowerCase())); }).join(', ') + (com.length > 4 ? '…' : '') + ')</div>' : '') +
-      '<div class="nbt"><button id="nOk">Entendido</button></div></div>';
-    $('nOk').onclick = function () { S.vistoAv = S.vistoAv || {}; S.vistoAv[b] = Date.now(); guardar(); el.innerHTML = ''; pintarNav(); };
+    el.innerHTML = '<div class="notif' + (est.length ? '' : ' solocom') + (ab ? ' ab' : '') + '"><button class="nh" id="nAb" aria-expanded="' + ab + '" aria-controls="nCu"><span class="nbell" aria-hidden="true">🔔</span><span class="ntx"><b>' + b + ': ' +
+      (est.length ? (est.length === 1 ? '1 pozo cambió de estado' : est.length + ' cambios de estado en ' + np.length + (np.length === 1 ? ' pozo' : ' pozos')) : com.length + (com.length === 1 ? ' evento' : ' eventos') + ' de comunicación') + '</b>' +
+      (est.length ? '<small>' + np.map(esc).join(' · ') + '</small>' : '') + '</span><i class="nfl" aria-hidden="true"></i></button>' +
+      (ab ? '<div id="nCu">' + (est.length ? '<div class="nl">' + est.map(lin).join('') + '</div>' : '') +
+        (com.length ? '<div class="ncom"><b>Comunicación:</b> ' + com.length + ' evento' + (com.length > 1 ? 's' : '') + ' (' + com.map(function (e) { return esc(e.pozo) + ' ' + (e.a === 1 || e.a === 2 ? 'volvió (' + esc(txE(e.a).toLowerCase()) + ')' : esc(txE(e.a, e.ra).toLowerCase())); }).join(', ') + ')</div>' : '') +
+        '<div class="nbt"><small>Desde la última vez que lo marcaste como visto' + (vistoAv(b) ? ' (' + hhmm(vistoAv(b), true) + ')' : '') + '</small><button id="nOk">Entendido</button></div></div>' : '') + '</div>';
+    $('nAb').onclick = function () { AV.todo = ab ? null : b; mostrarAviso(b, false); $('nAb').focus(); };
+    if ($('nOk')) $('nOk').onclick = function () { AV.todo = null; S.vistoAv = S.vistoAv || {}; S.vistoAv[b] = Date.now(); guardar(); el.innerHTML = ''; pintarNav(); };
     Array.prototype.forEach.call(el.querySelectorAll('[data-np]'), function (x) {
       x.onclick = function () { var pp = x.getAttribute('data-np').split('|'); if (pp[0] !== actual) irA(pp[0]); setTimeout(function () { abrirPozo(pp[1]); }, 300); };
     });
@@ -1607,7 +1633,7 @@ h2{color:#0a2450}
     if (tipoDe(muestra) === 'tabla') return histTabla(todas);
     var esVG = actual === VG, grupos = esVG ? DEPS() : (function () { var m = {}; todas.concat(histPrev ? [histPrev] : []).forEach(function (r) { gruposDe(r.datos).forEach(function (k) { m[k] = 1; }); }); return Object.keys(m); })();
     var nom = {}, col = {}; grupos.forEach(function (k, i) { nom[k] = esVG ? INFO[k].nom : nombreGrupo(muestra, k); col[k] = PAL[i % 8]; });
-    var sel = $('hSel'); $('hSelL').firstChild.nodeValue = esVG ? 'Departamento' : 'Grupo';
+    var sel = $('hSel'); $('hSelL').firstChild.nodeValue = esVG ? 'Departamento' : 'Grupo'; $('hSelL').style.display = enDep() ? 'none' : '';
     sel.innerHTML = '<option value="todos">Todos</option>' + grupos.map(function (k) { return '<option value="' + k + '">' + esc(nom[k]) + '</option>'; }).join(''); sel.value = grupos.indexOf(hR.dep) >= 0 ? hR.dep : 'todos';
     sel.onchange = function () { hR.dep = sel.value; cuerpoHist(); };
     var filas = todas.map(function (o) { return fila(o, grupos); }), antes = histPrev ? fila(histPrev, grupos) : null, desde = hR.desde, hasta = hR.hasta;
