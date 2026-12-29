@@ -341,10 +341,19 @@ h2{color:#0a2450}
 @media (max-width:420px){.fps em{font-size:11px;line-height:1.2;display:block}}
 .nsep{flex:none;align-self:center;width:2px;height:22px;border-radius:2px;background:#9db8d6;margin:0 2px}
 .d.gris .cab{background:#8fa1b5}.d.gris .cuerpo{color:#5b6875;font-size:14px;padding:18px 16px}
-@media (max-width:759px){#notif .notif{margin:0 12px 12px}}
-#notif .nh{width:100%;border:0;font:inherit;text-align:left;cursor:pointer;display:flex;align-items:center;gap:12px;min-height:52px}.ntx{flex:1;min-width:0}.ntx b,.ntx small{display:block}.ntx small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.notif.ab .ntx small{white-space:normal}
-.nfl{flex:none;width:10px;height:10px;margin:0 6px 4px;border-right:2.5px solid currentColor;border-bottom:2.5px solid currentColor;transform:rotate(45deg);opacity:.7}.notif.ab .nfl{transform:rotate(-135deg);margin:6px 6px 0}
-#notif .nbt{display:flex;align-items:center;justify-content:space-between;gap:12px}#notif .nbt small{color:#6b829a;font-size:12px}#notif .nbt button{flex:none}
+.k-c{--c:#c62828;--f:#fdecea;--t:#7a1c1c;--i:#c62828}.k-e{--c:#b26a00;--f:#fff4dc;--t:#6b4300;--i:#d98a00}.k-h{--c:#0f6fae;--f:#e4f2fb;--t:#0b466f;--i:#0f6fae}
+.xC{max-width:1368px;margin:12px max(26px,calc((100% - 1368px) / 2)) 0;border:1px solid #cddcec;border-radius:14px;background:#fff;overflow:hidden;box-shadow:0 2px 10px rgba(16,60,110,.08)}
+.xb{display:flex;align-items:center;gap:8px;padding:8px 14px}.xn{font-weight:700;color:#0b3c6f;margin-right:auto}
+.xk{border:1.5px solid transparent;background:var(--f);color:var(--t);font:inherit;font-weight:700;font-size:14px;display:flex;align-items:center;gap:8px;padding:4px 14px 4px 5px;border-radius:22px;min-height:42px;cursor:pointer}.xk strong{font-size:16px}.xk.ab,.xk:hover{border-color:var(--c)}
+.xic{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:var(--i)}.xic svg{width:18px;height:18px;fill:#fff}.xk.vis{background:#fff;border-color:#cddcec}.xk.vis .xic{background:#fff;box-shadow:inset 0 0 0 1.5px var(--i)}.xk.vis .xic svg{fill:var(--i)}.xk.vis.ab{border-color:var(--c)}
+.xs{border-top:1px solid #cddcec}.xr{padding:8px 14px;font-size:13px;font-weight:600;color:#0b3c6f;background:#f4f8fd}.xl{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr))}
+.xi{display:flex;gap:12px;padding:9px 14px;border-bottom:1px solid #edf1f6;border-left:4px solid #9aa8b8;font-size:13px;cursor:pointer}.xi:hover{background:#f7fafd}.xi>b{min-width:58px;color:#0b3c6f}.xi em{display:block;font-style:normal;font-size:12px;color:#51647a;margin-top:3px}
+.xi.r{border-left-color:#e53935}.xi.b{border-left-color:#2bb673}.xi.a{border-left-color:#d98a00}.xi.z{border-left-color:#0f6fae}
+.xp{display:inline-block;padding:2px 8px;border-radius:9px;font-weight:700;font-size:12px;background:#fff0d6;color:#7a4b00}.xp.r{background:#fde2e0;color:#a31515}.xp.z{background:#dceffb;color:#0b4f80}
+.xf{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 14px}.xf small{font-size:12px;color:#51647a}.xf button{border:0;background:#0a3270;color:#fff;font:inherit;font-weight:700;padding:9px 18px;border-radius:20px;flex:none;cursor:pointer}
+.bdt{position:absolute;right:-4px;bottom:-10px;display:flex;gap:2px}.bdt i{width:16px;height:16px;border-radius:50%;background:var(--i);display:grid;place-items:center;box-shadow:0 0 0 2px #fff}.bdt svg{width:10px;height:10px;fill:#fff}
+@media (max-width:999px){.xC{margin:0 12px 12px}.nav{padding-bottom:10px;margin-bottom:-4px}}
+@media (max-width:759px){.xb{gap:6px;padding:8px}.xn,.xk span{display:none}.xk{flex:1;justify-content:center;padding:4px 8px 4px 5px}}
 @media (min-width:760px){.deps.bases{display:flex;flex-wrap:wrap;align-items:flex-start}.deps.bases .d{flex:3 1 360px;margin:0}.deps.bases .d.gris{flex:1 1 170px}}
 </style>
 </head>
@@ -630,7 +639,7 @@ h2{color:#0a2450}
       BASES.filter(baseVisible).map(function (b) {
         var lista = porBase[b] || [], gen = lista.filter(function (t) { return t === baseDe(t); })[0] || lista.sort(function (a, b2) { return a.length - b2.length; })[0];
         var nv = AV.listo ? sinVer(b, 'estado').length : 0;
-        return '<button ' + (lista.length ? 'data-p="' + esc(gen) + '"' : 'disabled title="Sin datos todavía"') + (codAct === b ? ' class="act"' : '') + '>' + b + (nv ? '<span class="bdg">' + (nv > 99 ? '99+' : nv) + '</span>' : '') + '</button>';
+        return '<button ' + (lista.length ? 'data-p="' + esc(gen) + '"' : 'disabled title="Sin datos todavía"') + (codAct === b ? ' class="act"' : '') + '>' + b + (nv ? '<span class="bdg">' + (nv > 99 ? '99+' : nv) + '</span>' : '') + (AT.listo && (tecNuevos(b, 'e') || tecNuevos(b, 'h')) ? '<span class="bdt">' + ['e', 'h'].filter(function (k) { return tecNuevos(b, k); }).map(function (k) { return '<i class="k-' + k + '">' + ICA[k] + '</i>'; }).join('') + '</span>' : '') + '</button>';
       }).join('') + '<button data-p="' + esc(PROD) + '" class="prodb' + (actual === PROD ? ' act' : '') + '"><svg viewBox="0 0 24 24" class="sopc" aria-hidden="true"><path d="M3 13h4v8H3zM10 8h4v13h-4zM17 3h4v18h-4z" fill="currentColor"/></svg>Producción</button><button data-p="' + esc(MAPA) + '" class="mapab' + (actual === MAPA ? ' act' : '') + '"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M8 13H5l-3 8h20l-3-8h-3"/><path class="pn" d="M12 17c-3-4-5-6-5-9a5 5 0 0 1 10 0c0 3-2 5-5 9Z"/><circle class="ag" cx="12" cy="8" r="1.300"/></svg>Mapa</button></div>';
     if (codAct && porBase[codAct]) {
       var subs = porBase[codAct].slice().sort(function (a, b) { return a.split(' - ').length - b.split(' - ').length || a.localeCompare(b); });
@@ -1165,6 +1174,7 @@ h2{color:#0a2450}
   var AV = { desde: 0, ult: {}, ev: [], listo: false, cargando: false, mostrado: null }, AV_HORAS = 12, RECIENTE = 3 * 36e5;
   function vistoAv(b) { return ((S.vistoAv || {})[b]) || 0; }
   function cargarAvisos() {
+    cargarTec();
     if (AV.cargando) return; AV.cargando = true;
     var desde = AV.desde || Date.now() - AV_HORAS * 36e5, todo = [];
     var q = 'select=pantalla,ts,datos&pantalla=like.' + encodeURIComponent('* - * - *') + '&ts=gt.' + encodeURIComponent(new Date(desde).toISOString()) + '&order=ts.asc';
@@ -1185,33 +1195,69 @@ h2{color:#0a2450}
       if (prim && vista === 'vivo' && ultimo && !esp(actual) && tipoDe(ultimo.datos) !== 'tabla') pintarVivo();
       if (actual === MAPA) { refrescarMapa(); return; }
       var cb = actual === VG || esp(actual) ? null : codigoDe(actual);
-      if (cb && (AV.mostrado !== cb || nuevos)) mostrarAviso(cb, nuevos > 0);
+      if (cb && (AV.mostrado !== cb || nuevos)) mostrarAviso(cb, nuevos > 0 && sinVer(cb, 'estado').length > 0);
       if (vista === 'vivo' && ultimo && tipoDe(ultimo.datos) === 'tabla') pintarVivo();
     }).catch(function () { AV.cargando = false; });
   }
   function sinVer(b, cat) { var v = vistoAv(b); return AV.ev.filter(function (e) { return e.base === b && e.t > v && (!cat || e.cat === cat); }); }
+  /* avisos eléctricos ('e') y de caudal y presión ('h'): los detecta Supabase (función scada_avisos) y acá solo se muestran */
+  var AT = { l: [], listo: false, act: false, no: false, t: 0 };
+  function vistoT(b, k) { return ((S.vistoT || {})[b + k]) || 0; }
+  function tecDe(b, k) { return AT.l.filter(function (a) { return a.base === b && a.k === k && (!a.fin || a.conf > vistoT(b, k)); }); }
+  function tecNuevos(b, k) { return tecDe(b, k).filter(function (a) { return a.conf > vistoT(b, k); }).length; }
+  function cargarTec(n) {
+    if (AT.act || AT.no || (!n && Date.now() - AT.t < 55000)) return; AT.act = true; AT.t = Date.now();
+    token().then(function (t) { return fetch(URLB + '/rest/v1/rpc/scada_avisos', { method: 'POST', headers: { apikey: KEY, Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' }, body: '{}' }); })
+      .then(function (r) { if (r.status === 404) AT.no = true; if (!r.ok) throw new Error('avisos ' + r.status); return r.json(); })
+      .then(function (j) {
+        var antes = {}, nuevos = 0, prim = !AT.listo, cb = actual === VG || esp(actual) ? null : codigoDe(actual); AT.l.forEach(function (a) { antes[a.id] = 1; });
+        AT.l = j.avisos.filter(function (a) { return !pantMala(a.pant); }).map(function (a) {
+          return { id: a.id, base: codigoDe(a.pant), pant: canon(a.pant), pozo: a.pozo, tipo: a.tipo, k: /^[qp]/.test(a.tipo) ? 'h' : 'e', ini: new Date(a.ini).getTime(), conf: new Date(a.conf).getTime(), fin: a.fin ? new Date(a.fin).getTime() : null, val: a.val, ref: a.ref, pct: a.pct };
+        }).filter(function (a) { return baseVisible(a.base); }).sort(function (a, b) { return (a.fin ? 1 : 0) - (b.fin ? 1 : 0) || b.conf - a.conf; });
+        AT.l.forEach(function (a) { if (!antes[a.id] && a.base === cb) nuevos++; });
+        AT.listo = true; AT.act = false; pintarNav(); if (cb && vista && $('notif')) mostrarAviso(cb, !prim && nuevos > 0);
+        if (!j.listo && (n || 0) < 60) setTimeout(function () { cargarTec((n || 0) + 1); }, 1000);
+      }).catch(function () { AT.act = false; });
+  }
+  var ICA = {
+    c: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7 2.5 8h-17C3.5 16 6 15 6 9zM10 20.5a2.2 2.2 0 0 0 4 0"/></svg>',
+    e: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 10-13h-7z"/></svg>',
+    h: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.600 1.600a1 1 0 0 0 1.400 0l3.770-3.770a6 6 0 0 1-7.940 7.940l-6.910 6.910a2.120 2.120 0 0 1-3-3l6.910-6.910a6 6 0 0 1 7.940-7.940z"/></svg>' };
+  function lineaTec(a) {
+    var v = a.val, p = Math.abs(a.pct || 0), pc = f1(p, p < 20 && p % 1 ? 1 : 0) + '%', tri = function (x, d) { return x.map(function (y) { return f1(y, d); }).join(' / '); }, tx, det, cl = a.k === 'h' ? 'z' : 'a';
+    if (a.tipo === 'v0') { var F = []; v.forEach(function (y, i) { if (y < 50) F.push(i + 1); }); tx = 'Sin tensión' + (F.length === 1 ? ' en fase ' + F[0] : F.length === 2 ? ' en fases ' + F.join(' y ') : ' en las 3 fases'); det = tri(v, 0) + ' V'; cl = 'r'; }
+    else if (a.tipo === 'vb') { tx = 'Tensión baja −' + pc; det = tri(v, 0) + ' V (habitual ' + tri(a.ref, 0) + ')'; }
+    else if (a.tipo === 'vd') { tx = 'Desbalance de tensión ' + pc; det = tri(v, 0) + ' V'; }
+    else if (a.tipo === 'ad') { tx = 'Desbalance de corriente ' + pc; det = tri(v, 1) + ' A'; }
+    else { var q = a.tipo.charAt(0), baja = a.tipo.charAt(1) === 'b'; tx = { a: 'Corriente', q: 'Caudal', p: 'Presión' }[q] + (q === 'q' ? (baja ? ' bajo −' : ' alto +') : (baja ? ' baja −' : ' alta +')) + pc; det = f1(v, 1) + { a: ' A', q: ' m³/h', p: ' mca' }[q] + ' (habitual ' + f1(a.ref, 1) + ')'; }
+    var hoy = function (t) { return hhmm(t, new Date(t).toDateString() !== new Date().toDateString()); };
+    return '<div class="xi ' + (a.fin ? 'g' : cl) + '" data-np="' + esc(a.pant) + '|' + esc(a.pozo) + '"><b>' + esc(a.pozo) + '</b><div><span class="xp ' + cl + '">' + tx + '</span><em>' + det + '</em><em>' + (a.fin ? 'De ' + hoy(a.ini) + ' a ' + hoy(a.fin) + ' · ya volvió a lo normal' : 'Desde ' + hoy(a.ini) + ' · sigue') + ' · ' + esc(a.pant.split(' - ').slice(2).join(' - ')) + '</em></div></div>';
+  }
+  /* barra con un botón por tipo de aviso; al tocarlo se despliega su lista */
   function mostrarAviso(b, vibrar) {
     var el = $('notif'); if (!el) return; AV.mostrado = b;
-    var est = sinVer(b, 'estado').reverse(), com = sinVer(b, 'com').reverse();
-    if (!est.length && !com.length) { el.innerHTML = ''; return; }
-    /* cerrado: solo la campana con la cantidad y los nombres de los pozos. Al tocarlo se despliega la lista completa */
-    var ab = AV.todo === b, np = {}; est.forEach(function (e) { np[e.pozo] = 1; }); np = Object.keys(np).sort();
-    var lin = function (e) {
-      return '<div class="ne' + (e.a === 1 ? ' ok' : ' mal') + '" data-np="' + esc(e.pant) + '|' + esc(e.pozo) + '"><b>' + esc(e.pozo) + '</b>' + flecha(e.de, e.a, e.rde, e.ra) +
-        '<em>' + hhmm(e.t) + ' · ' + esc(e.pant.split(' - ').slice(2).join(' - ')) + '</em></div>';
+    var est = sinVer(b, 'estado').reverse(), com = sinVer(b, 'com').reverse(), E = tecDe(b, 'e'), H = tecDe(b, 'h');
+    var B = [{ k: 'c', n: est.length || com.length, t: est.length ? 'Cambios de estado' : 'Comunicación', nu: est.length || com.length }, { k: 'e', n: E.length, t: 'Eléctricos', nu: tecNuevos(b, 'e') }, { k: 'h', n: H.length, t: 'Caudal y presión', nu: tecNuevos(b, 'h') }].filter(function (x) { return x.n; });
+    if (!B.length) { el.innerHTML = ''; return; }
+    var ab = B.filter(function (x) { return AV.todo === b + '|' + x.k; })[0], cu = '';
+    if (ab) {
+      var L = ab.k === 'e' ? E : ab.k === 'h' ? H : est, np = {}, vi = ab.k === 'c' ? vistoAv(b) : vistoT(b, ab.k); L.forEach(function (x) { np[x.pozo] = 1; }); np = Object.keys(np).length;
+      var res = ab.k === 'c' ? (est.length ? (est.length === 1 ? '1 cambio de estado' : est.length + ' cambios de estado en ' + np + (np === 1 ? ' pozo' : ' pozos')) : '') : L.length + (L.length === 1 ? ' aviso' : ' avisos') + ' en ' + np + (np === 1 ? ' pozo' : ' pozos') + (ab.nu < L.length ? ' · ' + (ab.nu ? ab.nu + (ab.nu === 1 ? ' nuevo' : ' nuevos') : 'ya los marcaste como vistos, pero siguen activos') : '');
+      cu = '<div id="nCu" class="xs">' + (res ? '<div class="xr">' + res + '</div>' : '') + (L.length ? '<div class="xl">' + (ab.k === 'c' ? est.map(function (e) {
+          return '<div class="xi ' + (e.a === 1 ? 'b' : 'r') + '" data-np="' + esc(e.pant) + '|' + esc(e.pozo) + '"><b>' + esc(e.pozo) + '</b><div>' + flecha(e.de, e.a, e.rde, e.ra) + '<em>' + hhmm(e.t) + ' · ' + esc(e.pant.split(' - ').slice(2).join(' - ')) + '</em></div></div>'; }) : L.map(lineaTec)).join('') + '</div>' : '') +
+        (ab.k === 'c' && com.length ? '<div class="ncom"><b>Comunicación:</b> ' + com.length + ' evento' + (com.length > 1 ? 's' : '') + ' (' + com.map(function (e) { return esc(e.pozo) + ' ' + (e.a === 1 || e.a === 2 ? 'volvió (' + esc(txE(e.a).toLowerCase()) + ')' : esc(txE(e.a, e.ra).toLowerCase())); }).join(', ') + ')</div>' : '') +
+        '<div class="xf"><small>' + (ab.k === 'h' ? 'Más del 10% de diferencia con lo habitual del pozo durante 16 horas seguidas.' : ab.k === 'e' ? 'Se avisa cuando se mantiene más de 3 minutos.' : 'Desde la última vez que lo marcaste como visto' + (vi ? ' (' + hhmm(vi, true) + ')' : '') + '.') + '</small>' + (ab.nu ? '<button id="nOk">Entendido</button>' : '') + '</div></div>';
+    }
+    el.innerHTML = '<div class="xC"><div class="xb"><span class="xn">Avisos de ' + b + '</span>' + B.map(function (x) { return '<button class="xk k-' + x.k + (x.nu ? '' : ' vis') + (ab === x ? ' ab' : '') + '" data-nk="' + x.k + '" aria-expanded="' + (ab === x) + '" aria-label="' + x.t + ': ' + x.n + '"><i class="xic">' + ICA[x.k] + '</i><span>' + x.t + '</span><strong>' + x.n + '</strong></button>'; }).join('') + '</div>' + cu + '</div>';
+    Array.prototype.forEach.call(el.querySelectorAll('[data-nk]'), function (x) { x.onclick = function () { var k = x.getAttribute('data-nk'), v = b + '|' + k; AV.todo = AV.todo === v ? null : v; mostrarAviso(b, false); var y = el.querySelector('[data-nk="' + k + '"]'); if (y) y.focus(); }; });
+    if ($('nOk')) $('nOk').onclick = function () {
+      AV.todo = null; if (ab.k === 'c') { S.vistoAv = S.vistoAv || {}; S.vistoAv[b] = Date.now(); } else { S.vistoT = S.vistoT || {}; S.vistoT[b + ab.k] = Date.now(); }
+      guardar(); mostrarAviso(b, false); pintarNav();
     };
-    el.innerHTML = '<div class="notif' + (est.length ? '' : ' solocom') + (ab ? ' ab' : '') + '"><button class="nh" id="nAb" aria-expanded="' + ab + '" aria-controls="nCu"><span class="nbell" aria-hidden="true">🔔</span><span class="ntx"><b>' + b + ': ' +
-      (est.length ? (est.length === 1 ? '1 pozo cambió de estado' : est.length + ' cambios de estado en ' + np.length + (np.length === 1 ? ' pozo' : ' pozos')) : com.length + (com.length === 1 ? ' evento' : ' eventos') + ' de comunicación') + '</b>' +
-      (est.length ? '<small>' + np.map(esc).join(' · ') + '</small>' : '') + '</span><i class="nfl" aria-hidden="true"></i></button>' +
-      (ab ? '<div id="nCu">' + (est.length ? '<div class="nl">' + est.map(lin).join('') + '</div>' : '') +
-        (com.length ? '<div class="ncom"><b>Comunicación:</b> ' + com.length + ' evento' + (com.length > 1 ? 's' : '') + ' (' + com.map(function (e) { return esc(e.pozo) + ' ' + (e.a === 1 || e.a === 2 ? 'volvió (' + esc(txE(e.a).toLowerCase()) + ')' : esc(txE(e.a, e.ra).toLowerCase())); }).join(', ') + ')</div>' : '') +
-        '<div class="nbt"><small>Desde la última vez que lo marcaste como visto' + (vistoAv(b) ? ' (' + hhmm(vistoAv(b), true) + ')' : '') + '</small><button id="nOk">Entendido</button></div></div>' : '') + '</div>';
-    $('nAb').onclick = function () { AV.todo = ab ? null : b; mostrarAviso(b, false); $('nAb').focus(); };
-    if ($('nOk')) $('nOk').onclick = function () { AV.todo = null; S.vistoAv = S.vistoAv || {}; S.vistoAv[b] = Date.now(); guardar(); el.innerHTML = ''; pintarNav(); };
     Array.prototype.forEach.call(el.querySelectorAll('[data-np]'), function (x) {
       x.onclick = function () { var pp = x.getAttribute('data-np').split('|'); if (pp[0] !== actual) irA(pp[0]); setTimeout(function () { abrirPozo(pp[1]); }, 300); };
     });
-    if (vibrar && est.length && navigator.vibrate) try { navigator.vibrate([150, 80, 150]); } catch (e) {}
+    if (vibrar && navigator.vibrate) try { navigator.vibrate([150, 80, 150]); } catch (e) {}
   }
   function cambioReciente(pant, pz) { var r = null; AV.ev.forEach(function (e) { if (e.pant === pant && e.pozo === pz && Date.now() - e.t < RECIENTE) r = e; }); return r; }
 
@@ -1350,7 +1396,7 @@ h2{color:#0a2450}
     });
   }
 
-  var PROD = 'Producción', PRK = 'vgCelular.prod.v8', PR = { cache: {}, cargando: false, prog: '', mesSel: 0, filtro: 'todos', busca: '', t: 0, abiertas: {} };
+  var PROD = 'Producción', PRK = 'vgCelular.prod.v9', PR = { cache: {}, cargando: false, prog: '', mesSel: 0, filtro: 'todos', busca: '', t: 0, abiertas: {} };
   try { PR.cache = JSON.parse(localStorage.getItem(PRK) || '{}') || {}; } catch (e) { PR.cache = {}; }
   function mesClave(off) { var d = new Date(); d.setDate(1); d.setHours(0, 0, 0, 0); d.setMonth(d.getMonth() - off); return d; }
   function prodGuardar() { try { var c = {}, k0 = ymd(mesClave(0)), k1 = ymd(mesClave(1)); [k0, k1].forEach(function (k) { if (PR.cache[k]) c[k] = PR.cache[k]; }); PR.cache = c; localStorage.setItem(PRK, JSON.stringify(c)); } catch (e) {} }
@@ -1359,7 +1405,7 @@ h2{color:#0a2450}
   /* integra un tramo: el pozo queda con el último estado bueno conocido (si no comunica, sigue como estaba) */
   function tramoP(a, dt, est) {
     if (dt <= 0 || !a.cur) return;
-    if (a.cur.e === 1) { a.h += dt; if (est) a.he += dt; if (a.cur.q != null) { a.vol += a.cur.q * dt / 36e5; a.hq += dt; } }
+    if (a.cur.e === 1) { a.h += dt; if (est) a.he += dt; if (a.cur.q != null) { a.vol += a.cur.q * dt / 36e5; a.hq += dt; if (a.cur.qe) a.ve = (a.ve || 0) + a.cur.q * dt / 36e5; } }
     if (est) a.est += dt;
   }
   /* reparte un tramo en marcha entre los días del mes: a.d[día] = [horas (ms), volumen] */
@@ -1378,7 +1424,9 @@ h2{color:#0a2450}
         var a = M.pz[k] || (M.pz[k] = { pant: pant, pozo: pz, h: 0, he: 0, vol: 0, hq: 0, est: 0, t: null, cur: null, ok: true, conQ: false, ult: null, tt: 0, mt: 0, mal: false });
         if (a.t != null) { var dt = t - a.t; if (M.dias) diasP(a, a.t, t); tramoP(a, Math.min(dt, MAXGAP), !a.ok); if (dt > MAXGAP) tramoP(a, dt - MAXGAP, true); if (dt <= MAXGAP) { a.tt += dt; if (a.mal) a.mt += dt; } }
         var ok = comOk(x);
-        if (ok) { a.cur = { e: x[0], q: x[2] != null && x[0] === 1 ? x[2] : (x[0] === 1 ? null : 0) }; if (x[2] != null && x[2] > 0) a.conQ = true; }
+        /* en falla y en marcha, con el caudal en cero o vacío: se usa el último que informó en marcha y sin falla */
+        var al = (x[4] || 0) > 0, qe = ok && x[0] === 1 && al && !x[2] && a.lq > 0; if (ok && x[0] === 1 && !al && x[2] != null) a.lq = x[2]; if (qe) { x = x.slice(); x[2] = a.lq; }
+        if (ok) { a.cur = { e: x[0], q: x[2] != null && x[0] === 1 ? x[2] : (x[0] === 1 ? null : 0), qe: qe }; if (x[2] != null && x[2] > 0) a.conQ = true; }
         a.ok = ok; a.t = t; a.ult = { e: x[0], raw: x[7] || null, q: x[2] }; a.mal = !ok || (x[4] || 0) > 0;
       });
       if (t > M.desde) M.desde = t;
@@ -1387,9 +1435,9 @@ h2{color:#0a2450}
   function totalesProd(M) {
     var hasta = Math.min(Date.now(), M.fin), out = [];
     Object.keys(M.pz).forEach(function (k) {
-      var a = M.pz[k], c = { pant: a.pant, pozo: a.pozo, h: a.h, he: a.he, vol: a.vol, hq: a.hq, est: a.est, conQ: a.conQ, ult: a.ult, ok: a.ok, cur: a.cur, tt: a.tt || 0, mt: a.mt || 0 };
+      var a = M.pz[k], c = { pant: a.pant, pozo: a.pozo, h: a.h, he: a.he, vol: a.vol, ve: a.ve || 0, hq: a.hq, est: a.est, conQ: a.conQ, ult: a.ult, ok: a.ok, cur: a.cur, tt: a.tt || 0, mt: a.mt || 0 };
       if (a.t != null && hasta > a.t && hasta - a.t <= MAXGAP) { c.tt += hasta - a.t; if (a.mal) c.mt += hasta - a.t; }
-      if (a.t != null && hasta > a.t) { var dt = hasta - a.t, tmp = { h: c.h, he: c.he, vol: c.vol, hq: c.hq, est: c.est, cur: a.cur }; tramoP(tmp, Math.min(dt, MAXGAP), !a.ok); if (dt > MAXGAP) tramoP(tmp, dt - MAXGAP, true); c.h = tmp.h; c.he = tmp.he; c.vol = tmp.vol; c.hq = tmp.hq; c.est = tmp.est; }
+      if (a.t != null && hasta > a.t) { var dt = hasta - a.t, tmp = { h: c.h, he: c.he, vol: c.vol, ve: c.ve, hq: c.hq, est: c.est, cur: a.cur }; tramoP(tmp, Math.min(dt, MAXGAP), !a.ok); if (dt > MAXGAP) tramoP(tmp, dt - MAXGAP, true); c.h = tmp.h; c.he = tmp.he; c.vol = tmp.vol; c.ve = tmp.ve; c.hq = tmp.hq; c.est = tmp.est; }
       out.push(c);
     });
     return out;
@@ -1417,7 +1465,7 @@ h2{color:#0a2450}
     j.pozos.forEach(function (x) {
       var pant = canon(x.pant), d = {}; Object.keys(x.d || {}).forEach(function (k) { d[k] = [x.d[k][0] * 1000, x.d[k][1]]; });
       /* la cuenta ya llega hasta M.desde: totalesProd agrega solo lo que pasó después */
-      M.pz[pant + '|' + x.pozo] = { pant: pant, pozo: x.pozo, h: x.h * 1000, he: x.he * 1000, vol: x.vol, hq: x.hq * 1000, est: x.est * 1000, tt: x.tt * 1000, mt: x.mt * 1000, t: M.desde, cur: x.ce == null ? null : { e: x.ce, q: x.cq }, ok: x.ok, mal: x.mal, conQ: x.conQ, ult: { e: x.ue, raw: x.uraw, q: x.uq }, d: d };
+      M.pz[pant + '|' + x.pozo] = { pant: pant, pozo: x.pozo, h: x.h * 1000, he: x.he * 1000, vol: x.vol, ve: x.ve || 0, lq: x.lq, hq: x.hq * 1000, est: x.est * 1000, tt: x.tt * 1000, mt: x.mt * 1000, t: M.desde, cur: x.ce == null ? null : { e: x.ce, q: x.cq, qe: !!x.qe }, ok: x.ok, mal: x.mal, conQ: x.conQ, ult: { e: x.ue, raw: x.uraw, q: x.uq }, d: d };
     });
   }
   function prodLee(M, pant, avance) {
@@ -1449,7 +1497,7 @@ h2{color:#0a2450}
       .catch(function (e) { PR.cargando = false; if (String(e.message) === 'sesion') return pantallaLogin('La sesión venció. Ingresá de nuevo.'); PR.prog = 'No se pudo leer: ' + traducir(e); if (actual === PROD) pintarProd(); });
   }
   /* ---------- horas y producción de un pozo, mes a mes y por día (misma cuenta que la pantalla Producción) ---------- */
-  var MPK = 'vgCelular.mesPozo.v3', MP2 = { c: {}, off: 0, carg: {} };
+  var MPK = 'vgCelular.mesPozo.v4', MP2 = { c: {}, off: 0, carg: {} };
   try { MP2.c = JSON.parse(localStorage.getItem(MPK) || '{}') || {}; } catch (e) { MP2.c = {}; }
   function mesGuardar() {
     try { var L = Object.keys(MP2.c).sort(function (a, b) { return (MP2.c[b].uso || 0) - (MP2.c[a].uso || 0); }); L.slice(12).forEach(function (k) { delete MP2.c[k]; }); localStorage.setItem(MPK, JSON.stringify(MP2.c)); } catch (e) {}
@@ -1479,7 +1527,7 @@ h2{color:#0a2450}
     }
     var sinQ = !f.conQ, est = f.he > 36e5 ? 'Incluye ' + fH(f.he) + ' h sin comunicación, contadas con el último estado.' : '';
     h += '<div class="msg2"><div class="rs"><span>Horas en marcha<em class="msd"></em></span><b>' + fH(f.h) + ' <small>h en el mes</small></b>' + barras(0, '#1565c0', 864e5) + '</div>' +
-      '<div class="rs"><span>Producción<em class="msd"></em></span>' + (sinQ ? '<b class="msq">Sin caudalímetro</b><small class="msn">El portal no informó caudal de este pozo en el mes.</small>' : '<b>' + f1(f.vol, 0) + ' <small>m³ en el mes</small></b>' + barras(1, '#0f7fb5')) + '</div></div>' + (est ? '<div class="hnota">' + est + '</div>' : '');
+      '<div class="rs"><span>Producción<em class="msd"></em></span>' + (sinQ ? '<b class="msq">Sin caudalímetro</b><small class="msn">El portal no informó caudal de este pozo en el mes.</small>' : '<b>' + f1(f.vol, 0) + ' <small>m³ en el mes</small></b>' + barras(1, '#0f7fb5')) + '</div></div>' + (est || (!sinQ && f.ve >= 1) ? '<div class="hnota">' + est + (!sinQ && f.ve >= 1 ? (est ? ' ' : '') + 'Incluye ' + f1(f.ve, 0) + ' m³ estimados con el último caudal informado, durante fallas de comunicación.' : '') + '</div>' : '');
     mesHtml.d = tmp.d; mesHtml.sinQ = sinQ; mesHtml.mes = ini.getMonth() + 1; return h;
   }
   function pintarMes(pant, pz) {
@@ -1515,14 +1563,14 @@ h2{color:#0a2450}
       return !bq || f.pozo.toUpperCase().indexOf(bq) >= 0;
     });
     filas.sort(function (a, b) { var ba = BASES.indexOf(codigoDe(a.pant)), bb = BASES.indexOf(codigoDe(b.pant)); return ba - bb || a.pozo.localeCompare(b.pozo, 'es', { numeric: true }); });
-    var TH = 0, TV = 0, nM = 0, nQ = 0;
-    filas.forEach(function (f) { TH += f.h; TV += f.vol; if (f.cur && f.cur.e === 1) nM++; if (f.conQ) nQ++; });
+    var TH = 0, TV = 0, TE = 0, nM = 0, nQ = 0;
+    filas.forEach(function (f) { TH += f.h; TV += f.vol; TE += f.ve; if (f.cur && f.cur.e === 1) nM++; if (f.conQ) nQ++; });
     var nomMes = ini.toLocaleDateString('es-AR', { month: 'long', year: 'numeric' });
     var opts = '<option value="todos">Todos los pozos</option>' + DEPS().map(function (d) { return '<option value="' + d + '">Departamento ' + INFO[d].nom + '</option>'; }).join('') + BASES.filter(baseVisible).map(function (b) { return '<option value="' + b + '">' + b + '</option>'; }).join('');
     var h = '<div class="prc"><div class="seg2"><button data-mes="0"' + (off === 0 ? ' class="on"' : '') + '>Este mes</button><button data-mes="1"' + (off === 1 ? ' class="on"' : '') + '>Mes anterior</button></div>' +
       '<select id="prF">' + opts + '</select><input id="prB" type="search" placeholder="Buscar pozo" value="' + esc(PR.busca) + '"><button id="prCsv" class="csvb">Descargar CSV</button></div>' +
       '<div class="hnota" id="prProg">' + esc(PR.prog || ('Producción de ' + nomMes + (off === 0 ? ' hasta ahora' : '') + '. Horas en marcha y volumen = caudal × tiempo en marcha. Si un pozo no comunica, se cuenta con el último estado que tenía.')) + '</div>' +
-      '<div class="kpis">' + kpi(ICO.caudal, '#e3f2fd', '#1565c0', 'Volumen del mes', f1(TV, 0), 'm³', nQ + ' pozos con caudal') +
+      '<div class="kpis">' + kpi(ICO.caudal, '#e3f2fd', '#1565c0', 'Volumen del mes', f1(TV, 0), 'm³', nQ + ' pozos con caudal' + (TE >= 1 ? ' · incluye ' + f1(TE, 0) + ' m³ estimados' : '')) +
       kpi(ICO.marcha, '#e4f6ec', '#1f8a55', 'Horas de marcha', fH(TH), 'h', filas.length + ' pozos') +
       kpi(ICO.pozo, '#e8eef5', '#0b3c6f', 'En marcha ahora', f1(nM), '', 'de ' + filas.length) + '</div>';
     if (!filas.length) h += '<div class="vacio">' + (PR.cargando ? 'Calculando…' : 'Sin datos de pozos para este mes.') + '</div>';
@@ -1531,17 +1579,17 @@ h2{color:#0a2450}
       function pctCom(tt, mt) { return tt > 0 ? (tt - mt) * 100 / tt : null; }
       function celCom(v) { return v == null ? '–' : '<span style="color:' + colDisp(v) + ';font-weight:700">' + fP(v) + '</span>'; }
       var grupos = [], gi = {};
-      filas.forEach(function (f) { var b = codigoDe(f.pant); if (!gi[b]) { gi[b] = { b: b, f: [], h: 0, v: 0, tt: 0, mt: 0, nM: 0, nS: 0 }; grupos.push(gi[b]); } var g = gi[b]; g.f.push(f); g.h += f.h; g.v += f.vol; g.tt += f.tt; g.mt += f.mt; if (f.cur && f.cur.e === 1) g.nM++; if (!f.ok) g.nS++; });
+      filas.forEach(function (f) { var b = codigoDe(f.pant); if (!gi[b]) { gi[b] = { b: b, f: [], h: 0, v: 0, ve: 0, tt: 0, mt: 0, nM: 0, nS: 0 }; grupos.push(gi[b]); } var g = gi[b]; g.f.push(f); g.h += f.h; g.v += f.vol; g.ve += f.ve; g.tt += f.tt; g.mt += f.mt; if (f.cur && f.cur.e === 1) g.nM++; if (!f.ok) g.nS++; });
       var abrirTodo = !!bq;
       grupos.forEach(function (g) {
         var ab = abrirTodo || !!PR.abiertas[g.b], pctG = transc > 0 && g.f.length ? g.h * 100 / (transc * g.f.length) : 0;
         h += '<tr class="bh' + (ab ? ' ab' : '') + '" data-bb="' + g.b + '"><td><span class="flc">' + (ab ? '▾' : '▸') + '</span> ' + g.b + '<small>' + g.f.length + ' pozos · ' + g.nM + ' en marcha' + (g.nS ? ' · ' + g.nS + ' sin com.' : '') + '</small></td>' +
-          '<td class="n">' + f1(g.v, 0) + '</td><td class="n">' + celCom(pctCom(g.tt, g.mt)) + '</td><td class="n">' + fH(g.h) + '</td><td class="n">' + f1(pctG, 0) + '%</td><td></td><td></td><td></td></tr>';
+          '<td class="n">' + f1(g.v, 0) + (g.ve >= 1 ? '<small>' + f1(g.ve, 0) + ' est.</small>' : '') + '</td><td class="n">' + celCom(pctCom(g.tt, g.mt)) + '</td><td class="n">' + fH(g.h) + '</td><td class="n">' + f1(pctG, 0) + '%</td><td></td><td></td><td></td></tr>';
         if (!ab) return;
         g.f.forEach(function (f) {
           var e = f.cur ? f.cur.e : (f.ult ? f.ult.e : 0), pct = transc > 0 ? f.h * 100 / transc : 0;
           var estTx = '<span class="epl e' + e + '">' + esc(txE(e)) + '</span>' + (!f.ok ? ' <small class="sc">sin com.</small>' : '');
-          h += '<tr class="pzr" data-pp="' + esc(f.pant) + '|' + esc(f.pozo) + '"><td><b>' + esc(f.pozo) + '</b><small>' + esc(f.pant.split(' - ').slice(2).join(' - ')) + '</small></td><td class="n"><b>' + (f.conQ ? f1(f.vol, 0) : '–') + '</b></td><td class="n">' + celCom(pctCom(f.tt, f.mt)) + '</td><td class="n">' + fH(f.h) + '</td>' +
+          h += '<tr class="pzr" data-pp="' + esc(f.pant) + '|' + esc(f.pozo) + '"><td><b>' + esc(f.pozo) + '</b><small>' + esc(f.pant.split(' - ').slice(2).join(' - ')) + '</small></td><td class="n"><b>' + (f.conQ ? f1(f.vol, 0) : '–') + '</b>' + (f.conQ && f.ve >= 1 ? '<small>' + f1(f.ve, 0) + ' est.</small>' : '') + '</td><td class="n">' + celCom(pctCom(f.tt, f.mt)) + '</td><td class="n">' + fH(f.h) + '</td>' +
             '<td class="n"><div class="pbar"><i style="width:' + Math.min(100, pct) + '%"></i></div>' + f1(pct, 0) + '%</td>' +
             '<td>' + estTx + '</td><td class="n">' + (f.conQ && f.hq > 0 ? f1(f.vol * 36e5 / f.hq, 1) : '–') + '</td>' +
             '<td class="n">' + (f.he > 60000 ? fH(f.he) + ' h' : '–') + '</td></tr>';
@@ -1550,7 +1598,8 @@ h2{color:#0a2450}
       var TT = 0, MT = 0; filas.forEach(function (f) { TT += f.tt; MT += f.mt; });
       h += '<tr class="tot"><td>Total</td><td class="n">' + f1(TV, 0) + '</td><td class="n">' + fP(pctCom(TT, MT)) + '</td><td class="n">' + fH(TH) + '</td><td></td><td></td><td></td><td></td></tr></tbody></table></div>' +
         '<div class="hnota">Tocá una base para ver sus pozos. "Comunicación": % del tiempo registrado sin alarmas y con comunicación.</div>' +
-        '<div class="hnota">"Estimado": horas de marcha contadas con el último estado conocido mientras el pozo no comunicaba o la PC no registraba. "–" en volumen: el pozo no tiene caudal.</div>';
+        '<div class="hnota">"Estimado": horas de marcha contadas con el último estado conocido mientras el pozo no comunicaba o la PC no registraba. "–" en volumen: el pozo no tiene caudal.</div>' +
+        '<div class="hnota">"est." en volumen: parte calculada con el último caudal que informó el pozo, mientras seguía en marcha con falla de comunicación y el portal marcaba cero.</div>';
     }
     $('app').innerHTML = h;
     $('prF').value = PR.filtro;
