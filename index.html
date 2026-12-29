@@ -346,8 +346,9 @@ h2{color:#0a2450}
 .xb{display:flex;align-items:center;gap:8px;padding:8px 14px}.xn{font-weight:700;color:#0b3c6f;margin-right:auto}
 .xk{border:1.5px solid transparent;background:var(--f);color:var(--t);font:inherit;font-weight:700;font-size:14px;display:flex;align-items:center;gap:8px;padding:4px 14px 4px 5px;border-radius:22px;min-height:42px;cursor:pointer}.xk strong{font-size:16px}.xk.ab,.xk:hover{border-color:var(--c)}
 .xic{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:var(--i)}.xic svg{width:18px;height:18px;fill:#fff}.xk.vis{background:#fff;border-color:#cddcec}.xk.vis .xic{background:#fff;box-shadow:inset 0 0 0 1.5px var(--i)}.xk.vis .xic svg{fill:var(--i)}.xk.vis.ab{border-color:var(--c)}
-.xs{border-top:1px solid #cddcec}.xr{padding:8px 14px;font-size:13px;font-weight:600;color:#0b3c6f;background:#f4f8fd}.xl{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr))}
+.xs{border-top:1px solid #cddcec}.xr{padding:8px 14px;font-size:13px;font-weight:600;color:#0b3c6f;background:#f4f8fd}.xl{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr))}.xq{white-space:nowrap}
 .xi{display:flex;gap:12px;padding:9px 14px;border-bottom:1px solid #edf1f6;border-left:4px solid #9aa8b8;font-size:13px;cursor:pointer}.xi:hover{background:#f7fafd}.xi>b{min-width:58px;color:#0b3c6f}.xi em{display:block;font-style:normal;font-size:12px;color:#51647a;margin-top:3px}
+.xi>div{flex:1;min-width:0}.xi em.xba{margin:0 0 5px}.xa+.xa{margin-top:8px;padding-top:8px;border-top:1px dashed #d8e2ee}.xa em{line-height:1.45}.xd{font-weight:700;color:#0b3c6f}.xe{margin-bottom:5px}.xh2{display:inline-block;min-width:38px;font-size:12px;color:#51647a}
 .xi.r{border-left-color:#e53935}.xi.b{border-left-color:#2bb673}.xi.a{border-left-color:#d98a00}.xi.z{border-left-color:#0f6fae}
 .xp{display:inline-block;padding:2px 8px;border-radius:9px;font-weight:700;font-size:12px;background:#fff0d6;color:#7a4b00}.xp.r{background:#fde2e0;color:#a31515}.xp.z{background:#dceffb;color:#0b4f80}
 .xf{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 14px}.xf small{font-size:12px;color:#51647a}.xf button{border:0;background:#0a3270;color:#fff;font:inherit;font-weight:700;padding:9px 18px;border-radius:20px;flex:none;cursor:pointer}
@@ -1212,8 +1213,12 @@ h2{color:#0a2450}
       .then(function (j) {
         var antes = {}, nuevos = 0, prim = !AT.listo, cb = actual === VG || esp(actual) ? null : codigoDe(actual); AT.l.forEach(function (a) { antes[a.id] = 1; });
         AT.l = j.avisos.filter(function (a) { return !pantMala(a.pant); }).map(function (a) {
-          return { id: a.id, base: codigoDe(a.pant), pant: canon(a.pant), pozo: a.pozo, tipo: a.tipo, k: /^[qp]/.test(a.tipo) ? 'h' : 'e', ini: new Date(a.ini).getTime(), conf: new Date(a.conf).getTime(), fin: a.fin ? new Date(a.fin).getTime() : null, val: a.val, ref: a.ref, pct: a.pct };
+          return { id: a.id, base: codigoDe(a.pant), pant: canon(a.pant), pozo: a.pozo, tipo: a.tipo === 'vd' && a.val && Math.min.apply(null, a.val) < 50 ? 'v0' : a.tipo, k: /^[qp]/.test(a.tipo) ? 'h' : 'e', ini: new Date(a.ini).getTime(), conf: new Date(a.conf).getTime(), fin: a.fin ? new Date(a.fin).getTime() : null, val: a.val, ref: a.ref, pct: a.pct };
         }).filter(function (a) { return baseVisible(a.base); }).sort(function (a, b) { return (a.fin ? 1 : 0) - (b.fin ? 1 : 0) || b.conf - a.conf; });
+        AT.l = AT.l.filter(function (a) {
+          if (a.tipo !== 'vb' && a.tipo !== 'vd') return true;
+          return !AT.l.some(function (z) { return z.tipo === 'v0' && z.pozo === a.pozo && z.pant === a.pant && z.ini <= (a.fin || Infinity) && (z.fin || Infinity) >= a.ini; });
+        });
         AT.l.forEach(function (a) { if (!antes[a.id] && a.base === cb) nuevos++; });
         AT.listo = true; AT.act = false; pintarNav(); if (cb && vista && $('notif')) mostrarAviso(cb, !prim && nuevos > 0);
         if (!j.listo && (n || 0) < 60) setTimeout(function () { cargarTec((n || 0) + 1); }, 1000);
@@ -1223,15 +1228,35 @@ h2{color:#0a2450}
     c: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7 2.5 8h-17C3.5 16 6 15 6 9zM10 20.5a2.2 2.2 0 0 0 4 0"/></svg>',
     e: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 10-13h-7z"/></svg>',
     h: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.600 1.600a1 1 0 0 0 1.400 0l3.770-3.770a6 6 0 0 1-7.940 7.940l-6.910 6.910a2.120 2.120 0 0 1-3-3l6.910-6.910a6 6 0 0 1 7.940-7.940z"/></svg>' };
-  function lineaTec(a) {
-    var v = a.val, p = Math.abs(a.pct || 0), pc = f1(p, p < 20 && p % 1 ? 1 : 0) + '%', tri = function (x, d) { return x.map(function (y) { return f1(y, d); }).join(' / '); }, tx, det, cl = a.k === 'h' ? 'z' : 'a';
-    if (a.tipo === 'v0') { var F = []; v.forEach(function (y, i) { if (y < 50) F.push(i + 1); }); tx = 'Sin tensión' + (F.length === 1 ? ' en fase ' + F[0] : F.length === 2 ? ' en fases ' + F.join(' y ') : ' en las 3 fases'); det = tri(v, 0) + ' V'; cl = 'r'; }
-    else if (a.tipo === 'vb') { tx = 'Tensión baja −' + pc; det = tri(v, 0) + ' V (habitual ' + tri(a.ref, 0) + ')'; }
-    else if (a.tipo === 'vd') { tx = 'Desbalance de tensión ' + pc; det = tri(v, 0) + ' V'; }
-    else if (a.tipo === 'ad') { tx = 'Desbalance de corriente ' + pc; det = tri(v, 1) + ' A'; }
-    else { var q = a.tipo.charAt(0), baja = a.tipo.charAt(1) === 'b'; tx = { a: 'Corriente', q: 'Caudal', p: 'Presión' }[q] + (q === 'q' ? (baja ? ' bajo −' : ' alto +') : (baja ? ' baja −' : ' alta +')) + pc; det = f1(v, 1) + { a: ' A', q: ' m³/h', p: ' mca' }[q] + ' (habitual ' + f1(a.ref, 1) + ')'; }
-    var hoy = function (t) { return hhmm(t, new Date(t).toDateString() !== new Date().toDateString()); };
-    return '<div class="xi ' + (a.fin ? 'g' : cl) + '" data-np="' + esc(a.pant) + '|' + esc(a.pozo) + '"><b>' + esc(a.pozo) + '</b><div><span class="xp ' + cl + '">' + tx + '</span><em>' + det + '</em><em>' + (a.fin ? 'De ' + hoy(a.ini) + ' a ' + hoy(a.fin) + ' · ya volvió a lo normal' : 'Desde ' + hoy(a.ini) + ' · sigue') + ' · ' + esc(a.pant.split(' - ').slice(2).join(' - ')) + '</em></div></div>';
+  function pctTec(p) { p = Math.abs(p || 0); return f1(p, p < 20 && p % 1 ? 1 : 0) + '%'; }
+  /* nombre, signo, medición y color de un aviso */
+  function txTec(a) {
+    var v = a.val, tri = function (x, d) { return x.map(function (y) { return f1(y, d); }).join(' / '); };
+    if (a.tipo === 'v0') { var F = []; v.forEach(function (y, i) { if (y < 50) F.push(i + 1); }); return { n: 'Sin tensión' + (F.length === 1 ? ' en fase ' + F[0] : F.length === 2 ? ' en fases ' + F.join(' y ') : ' en las 3 fases'), s: null, d: tri(v, 0) + ' V', c: 'r' }; }
+    if (a.tipo === 'vb') return { n: 'Tensión baja', s: '−', d: tri(v, 0) + ' V (habitual ' + tri(a.ref, 0) + ')', c: 'a' };
+    if (a.tipo === 'vd') return { n: 'Desbalance de tensión', s: '', d: tri(v, 0) + ' V', c: 'a' };
+    if (a.tipo === 'ad') return { n: 'Desbalance de corriente', s: '', d: tri(v, 1) + ' A', c: 'a' };
+    var q = a.tipo.charAt(0), baja = a.tipo.charAt(1) === 'b';
+    return { n: { a: 'Corriente', q: 'Caudal', p: 'Presión' }[q] + (q === 'q' ? (baja ? ' bajo' : ' alto') : (baja ? ' baja' : ' alta')), s: baja ? '−' : '+', d: f1(v, 1) + { a: ' A', q: ' m³/h', p: ' mca' }[q] + ' (habitual ' + f1(a.ref, 1) + ')', c: a.k === 'h' ? 'z' : 'a' };
+  }
+  function diaTx(t) { return new Date(t).toDateString() === new Date().toDateString() ? 'Hoy' : hhmm(t, true).split(' ')[0]; }
+  /* junta una lista por pozo, respetando el orden en que vienen */
+  function porPozo(L) { var o = {}, r = []; L.forEach(function (a) { var k = a.pant + '|' + a.pozo; if (!o[k]) { o[k] = { k: k, pozo: a.pozo, pant: a.pant, l: [] }; r.push(o[k]); } o[k].l.push(a); }); return r; }
+  function tarjAviso(P, cl, h) { return '<div class="xi ' + cl + '" data-np="' + esc(P.k) + '"><b>' + esc(P.pozo) + '</b><div><em class="xba">' + esc(P.pant.split(' - ').slice(2).join(' - ')) + '</em>' + h + '</div></div>'; }
+  /* una tarjeta por pozo: un renglón por tipo de falla, con lo que pasa ahora y los horarios en que pasó antes */
+  function tarjTec(P) {
+    var T = {}, or = [], cl = 'g'; P.l.forEach(function (a) { if (!T[a.tipo]) { T[a.tipo] = []; or.push(a.tipo); } T[a.tipo].push(a); });
+    return tarjAviso(P, (P.l.forEach(function (a) { if (!a.fin) { var c = txTec(a).c; if (c === 'r' || cl === 'g') cl = c; } }), cl), or.map(function (t) {
+      var A = T[t], sg = A.filter(function (a) { return !a.fin; })[0], F = A.filter(function (a) { return a.fin; }), x = txTec(sg || A[0]), mx = Math.max.apply(null, A.map(function (a) { return Math.abs(a.pct || 0); })), D = {}, od = [];
+      F.sort(function (a, b) { return b.ini - a.ini; }).forEach(function (a) { var d = diaTx(a.ini); if (!D[d]) { D[d] = []; od.push(d); } D[d].push('<span class="xq">' + hhmm(a.ini) + ' a ' + hhmm(a.fin) + '</span>'); });
+      return '<div class="xa"><span class="xp ' + x.c + '">' + x.n + (x.s == null ? '' : ' ' + (sg ? x.s + pctTec(sg.pct) : (A.length > 1 ? 'hasta ' : '') + x.s + pctTec(mx))) + '</span>' +
+        (sg ? '<em>' + x.d + '</em><em><strong>Sigue</strong>, desde ' + (diaTx(sg.ini) === 'Hoy' ? 'las ' + hhmm(sg.ini) : 'el ' + hhmm(sg.ini, true)) + '</em>' : A.length === 1 ? '<em>' + x.d + '</em>' : '') +
+        (F.length ? '<em>' + (sg ? 'Antes:<br>' : 'Ya volvió a lo normal<br>') + od.map(function (d) { return '<span class="xd">' + d + ':</span> ' + D[d].reverse().join(' · '); }).join('<br>') + '</em>' : '') + '</div>';
+    }).join(''));
+  }
+  function tarjEst(P) {
+    var od = [], D = {}; P.l.forEach(function (e) { var d = diaTx(e.t); if (!D[d]) { D[d] = []; od.push(d); } D[d].push(e); });
+    return tarjAviso(P, P.l[0].a === 1 ? 'b' : 'r', od.map(function (d) { return D[d].map(function (e) { return '<div class="xe">' + (d === 'Hoy' ? '' : '<span class="xd">' + d + '</span> ') + '<span class="xh2">' + hhmm(e.t) + '</span> ' + flecha(e.de, e.a, e.rde, e.ra) + '</div>'; }).join(''); }).join(''));
   }
   /* barra con un botón por tipo de aviso; al tocarlo se despliega su lista */
   function mostrarAviso(b, vibrar) {
@@ -1243,8 +1268,7 @@ h2{color:#0a2450}
     if (ab) {
       var L = ab.k === 'e' ? E : ab.k === 'h' ? H : est, np = {}, vi = ab.k === 'c' ? vistoAv(b) : vistoT(b, ab.k); L.forEach(function (x) { np[x.pozo] = 1; }); np = Object.keys(np).length;
       var res = ab.k === 'c' ? (est.length ? (est.length === 1 ? '1 cambio de estado' : est.length + ' cambios de estado en ' + np + (np === 1 ? ' pozo' : ' pozos')) : '') : L.length + (L.length === 1 ? ' aviso' : ' avisos') + ' en ' + np + (np === 1 ? ' pozo' : ' pozos') + (ab.nu < L.length ? ' · ' + (ab.nu ? ab.nu + (ab.nu === 1 ? ' nuevo' : ' nuevos') : 'ya los marcaste como vistos, pero siguen activos') : '');
-      cu = '<div id="nCu" class="xs">' + (res ? '<div class="xr">' + res + '</div>' : '') + (L.length ? '<div class="xl">' + (ab.k === 'c' ? est.map(function (e) {
-          return '<div class="xi ' + (e.a === 1 ? 'b' : 'r') + '" data-np="' + esc(e.pant) + '|' + esc(e.pozo) + '"><b>' + esc(e.pozo) + '</b><div>' + flecha(e.de, e.a, e.rde, e.ra) + '<em>' + hhmm(e.t) + ' · ' + esc(e.pant.split(' - ').slice(2).join(' - ')) + '</em></div></div>'; }) : L.map(lineaTec)).join('') + '</div>' : '') +
+      cu = '<div id="nCu" class="xs">' + (res ? '<div class="xr">' + res + '</div>' : '') + (L.length ? '<div class="xl">' + porPozo(L).map(ab.k === 'c' ? tarjEst : tarjTec).join('') + '</div>' : '') +
         (ab.k === 'c' && com.length ? '<div class="ncom"><b>Comunicación:</b> ' + com.length + ' evento' + (com.length > 1 ? 's' : '') + ' (' + com.map(function (e) { return esc(e.pozo) + ' ' + (e.a === 1 || e.a === 2 ? 'volvió (' + esc(txE(e.a).toLowerCase()) + ')' : esc(txE(e.a, e.ra).toLowerCase())); }).join(', ') + ')</div>' : '') +
         '<div class="xf"><small>' + (ab.k === 'h' ? 'Más del 10% de diferencia con lo habitual del pozo durante 16 horas seguidas.' : ab.k === 'e' ? 'Se avisa cuando se mantiene más de 3 minutos.' : 'Desde la última vez que lo marcaste como visto' + (vi ? ' (' + hhmm(vi, true) + ')' : '') + '.') + '</small>' + (ab.nu ? '<button id="nOk">Entendido</button>' : '') + '</div></div>';
     }
