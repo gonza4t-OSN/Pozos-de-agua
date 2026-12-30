@@ -346,6 +346,7 @@ h2{color:#0a2450}
 .rcb{display:inline-block;margin-top:8px;border:0;background:#6a3fa0;color:#fff;font:inherit;font-size:13px;font-weight:700;padding:9px 14px;border-radius:18px;cursor:pointer;text-decoration:none}.rcb.s{background:#eef3f9;color:#0b3c6f}
 .rcf{max-width:760px;margin:0 auto;padding-bottom:16px}.rcf h3{margin:18px 0 6px;font-size:15px;color:#0b3c6f}.rcf .hnota{margin:0 0 8px}.rcp{display:flex;flex-wrap:wrap;gap:8px}.rcp label{background:#f1eafa;border-radius:16px;padding:9px 13px;font-weight:600;cursor:pointer}
 .rcx{margin-top:16px;border:1px solid #cddcec;border-radius:12px;padding:0 14px;background:#fff}.rcx summary{padding:12px 0;font-weight:600;color:#0b3c6f;cursor:pointer}.rcx[open]{padding-bottom:14px}
+.rcs{margin-top:14px;padding:12px 14px;border-radius:12px;background:#f1eafa;color:#43246e;font-weight:600}.rcs:empty{display:none}.rcs.mal{background:#fde2e0;color:#a31515}
 .rcg{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:10px}.rf{display:block;margin-bottom:8px}.rcg .rf{margin:0}.rf span{display:block;font-size:12px;color:#51647a;margin-bottom:3px}.rf input{width:100%;box-sizing:border-box;border:1px solid #b9cade;border-radius:9px;padding:10px 11px;font:inherit;font-size:16px;background:#fff;color:#123}
 .rcv{border:1px solid #cddcec;border-radius:12px;padding:10px 14px;background:#f7fafd;font-size:13px}.rcv>div:not(.rcd){display:flex;gap:10px;padding:3px 0}.rcv>div>span{flex:0 0 140px;color:#51647a}.rcv b{font-weight:600;min-width:0;overflow-wrap:anywhere}.rcd{border-top:1px solid #dbe6f1;margin-top:6px;padding-top:4px}.rcd ul{margin:6px 0;padding-left:18px}.rcd p{margin:6px 0}
 .rce{color:#a31515;font-weight:600;margin:10px 0;min-height:18px}.rcok{border:0;background:#0a3270;color:#fff;font:inherit;font-weight:700;padding:12px 20px;border-radius:22px;cursor:pointer}.rcok:disabled{opacity:.5}.rcl{margin:12px 0 14px;padding-left:20px;line-height:1.6;font-size:14px}.rcn{display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap}.rcn .rf{margin:0;flex:0 1 200px}
@@ -1277,17 +1278,27 @@ h2{color:#0a2450}
   window.addEventListener('message', function (ev) {
     if (ev.origin !== SDESK.slice(0, -1) || !ev.data || !RC.win || ev.source !== RC.win) return; var m = ev.data;
     if (m.recl === 'aca') RC.viva = true;
-    else if (m.recl === 'pide' && RC.job) ev.source.postMessage({ recl: 'datos', tx: RC.job.tx }, SDESK.slice(0, -1));
+    else if (m.recl === 'pide' && RC.job) { RC.job.dado = true; ev.source.postMessage({ recl: 'datos', tx: RC.job.tx }, SDESK.slice(0, -1)); estSD('Se está completando solo en la pestaña de Service Desk. Revisalo y envialo.'); }
     else if (m.recl === 'numero' && RC.job && /^\d{3,12}$/.test(m.numero) && String(m.p) === String(RC.job.p)) {
       var J = RC.job; RC.job = null; if ($('rcU')) $('rcU').value = m.numero;
       rpc('scada_reclamo_guarda', { pant: J.org, pzs: J.p, num: m.numero }).then(function () { RC.act = false; return cargarRec(true); }).then(function () { if ($('rcU')) cerrarHoja(); }).catch(function (e) { if ($('rcE')) $('rcE').textContent = 'La solicitud ' + m.numero + ' se creó, pero no se pudo guardar acá: ' + e.message + '. Tocá Guardar número.'; });
     }
   });
+  /* usa siempre la misma pestaña. Si ahí ya está activado el favorito, le pasa el reclamo y se completa solo; si no, hay que tocarlo una vez */
   function abrirSD() {
-    var o = SDESK.slice(0, -1), viva = RC.win && !RC.win.closed; RC.viva = false; if (!viva) { RC.win = window.open(SDESK, '_blank'); return; }
-    RC.win.postMessage({ recl: 'estas' }, o);
-    setTimeout(function () { if (RC.viva) { RC.win.postMessage({ recl: 'datos', tx: RC.job.tx }, o); RC.win.focus(); } else RC.win = window.open(SDESK, '_blank'); }, 500);
+    var o = SDESK.slice(0, -1), w = window.open('', 'sdPozos'), nueva = false, n = 0; RC.win = w; RC.viva = false; RC.job.dado = false;
+    if (!w) { estSD('El navegador no dejó abrir Service Desk. Permití las ventanas emergentes de esta página y tocá el botón de nuevo.', 1); return; }
+    try { nueva = w.location.href === 'about:blank'; } catch (e) {} if (nueva) w.location.href = SDESK;
+    estSD('Abriendo Service Desk…'); w.focus();
+    (function toca() {
+      if (RC.win !== w || !RC.job || RC.job.dado) return;
+      if (RC.viva) { RC.job.dado = true; w.postMessage({ recl: 'datos', tx: RC.job.tx }, o); estSD('Se está completando solo en la pestaña de Service Desk. Revisalo y envialo.'); return; }
+      if (n === 4) estSD('En la pestaña de Service Desk, tocá el favorito <b>Completar reclamo</b> una vez. Después dejala abierta: los próximos salen con un solo botón.');
+      if (!nueva && n < 4) try { w.postMessage({ recl: 'estas' }, o); } catch (e) {}
+      if (++n < 6) setTimeout(toca, 350);
+    })();
   }
+  function estSD(t, mal) { var e = $('rcS'); if (e) { e.innerHTML = t; e.className = 'rcs' + (mal ? ' mal' : ''); } }
   function cargarRec(ya) {
     if (RC.act || RC.no || (!ya && Date.now() - RC.t < 240000)) return Promise.resolve(); RC.act = true; RC.t = Date.now();
     return rpc('scada_reclamos').then(function (j) {
@@ -1311,7 +1322,7 @@ h2{color:#0a2450}
     if (RC.err) return '<div id="nCu" class="xs"><div class="xr" style="color:#a31515">' + esc(RC.err) + '</div></div>';
     var X = recDe(b), c = function (x, cl, h) { return tarjAviso({ k: x.pant + '|' + x.pozo, pozo: x.pozo, pant: x.pant }, cl, h); };
     return '<div id="nCu" class="xs"><div class="xr">' + [X.f.length ? X.f.length + (X.f.length === 1 ? ' pozo para reclamar' : ' pozos para reclamar') : '', X.r.length ? X.r.length + (X.r.length === 1 ? ' ya reclamado' : ' ya reclamados') : '', X.e.length ? X.e.length + ' con falla de menos de ' + RC.d.horas + ' horas' : ''].filter(Boolean).join(' · ') + '</div><div class="xl">' +
-      X.f.map(function (x) { return c(x, 'v', '<span class="xp v">Falla de nodo hace ' + tiempoTx(Date.now() - x.desde) + '</span><em>Desde el ' + hhmm(x.desde, true) + '</em><button class="rcb" data-rp="' + esc(x.pant + '|' + x.pozo) + '">Preparar reclamo</button>'); }).join('') +
+      X.f.map(function (x) { return c(x, 'v', '<span class="xp v">Falla de nodo hace ' + tiempoTx(Date.now() - x.desde) + '</span><em>Desde el ' + hhmm(x.desde, true) + '</em><button class="rcb" data-rp="' + esc(x.pant + '|' + x.pozo) + '">Reclamar</button>'); }).join('') +
       X.e.map(function (x) { return c(x, 'g', '<span class="xp">Falla de nodo hace ' + tiempoTx(Date.now() - x.desde) + '</span><em>Desde el ' + hhmm(x.desde, true) + ' · llega a las ' + RC.d.horas + ' horas ' + (new Date(x.desde + RC.d.horas * 36e5).toDateString() === new Date().toDateString() ? 'a las ' : 'el ') + hhmm(x.desde + RC.d.horas * 36e5, new Date(x.desde + RC.d.horas * 36e5).toDateString() !== new Date().toDateString()) + '</em><button class="rcb s" data-re="' + esc(x.pant + '|' + x.pozo) + '">Reclamar igual</button>'); }).join('') +
       X.r.map(function (x) { var ok = x.al === 0 || x.al === 3; return c(x, ok ? 'b' : 'g', '<span class="xp ' + (ok ? 'xok' : 'v') + '">Reclamado N° ' + esc(x.numero) + '</span><em>El ' + hhmm(x.creado, true) + ' · ' + (ok ? '<strong>El nodo ya volvió a comunicar</strong>' : 'sigue sin comunicar') + '</em><a class="rcb s" target="_blank" rel="noopener" href="' + SDESK + 'requests/show/index/id/' + encodeURIComponent(x.numero) + '">Ver en Service Desk</a> <button class="rcb s" data-rq="' + x.id + '">' + (ok ? 'Listo, quitar' : 'Quitar') + '</button>'); }).join('') +
       '</div><div class="xf"><small>Pozos con más de ' + RC.d.horas + ' horas seguidas de falla de nodo.</small></div></div>';
@@ -1331,11 +1342,11 @@ h2{color:#0a2450}
   function recForm(b, clave) {
     var Z = recDe(b), F = Z.f.concat(Z.e), x = F.filter(function (y) { return y.pant + '|' + y.pozo === clave; })[0]; if (!x) return; var C = RC.d.contactos[b] || {}, juntos = F.filter(function (y) { return y.pant === x.pant; });
     var campo = function (id, t, v, m) { return '<label class="rf"><span>' + t + '</span><input id="' + id + '" value="' + esc(v || '') + '"' + (m ? ' inputmode="' + m + '"' : '') + ' autocomplete="off"></label>'; };
-    abrirHoja('Reclamo de falla de nodo · ' + b, '<div class="rcf">' +
+    abrirHoja('Reclamo de falla de nodo · ' + b, '<div class="rcf"><div id="rcS" class="rcs" role="status"></div>' +
       (juntos.length > 1 ? '<h3>Pozos del reclamo</h3><div class="hnota">Hay más pozos caídos en ' + esc(x.pant.split(' - ').slice(2).join(' - ')) + '. Los que cayeron a la misma hora ya vienen marcados.</div><div class="rcp">' + juntos.map(function (y) { return '<label><input type="checkbox" data-pz="' + esc(y.pozo) + '"' + (y === x ? ' checked disabled' : Math.abs(y.desde - x.desde) < 36e5 ? ' checked' : '') + '> ' + esc(y.pozo) + '</label>'; }).join('') + '</div>' : '') +
       '<h3>Dirección</h3><div id="rcD"></div><details class="rcx"' + (C.nombre ? ' open' : '') + '><summary>Usar otro contacto para ' + b + '</summary><div class="hnota">Dejalo vacío para usar los datos que cargaste al instalar el favorito. Si lo completás, queda guardado para todos los reclamos de ' + b + '.</div><div class="rcg">' + campo('rcN', 'Nombre y apellido', C.nombre) + campo('rcC', 'Cargo o puesto', C.cargo) + campo('rcM', 'Mail', C.mail, 'email') + campo('rcT', 'Centro de costo', C.centro) + campo('rcL', 'Celular', C.celular, 'numeric') + '</div></details>' +
       '<h3>Así va a quedar</h3><div id="rcV" class="rcv"></div><div id="rcE" class="rce" role="alert"></div><button id="rcOk" class="rcok">Abrir Service Desk</button>' +
-      '<ol class="rcl"><li>En la pestaña que se abre, tocá el favorito <b>Completar reclamo</b>: va hasta el formulario y completa todo solo.</li><li>Revisalo y envialo vos.</li><li>El número se guarda solo. Si no aparece, anotalo acá abajo.</li></ol>' +
+      '<ol class="rcl"><li>Revisá el reclamo en Service Desk y envialo vos.</li><li>El número se guarda solo. Si no aparece, anotalo acá abajo.</li><li>Si cambiás algo acá, tocá el botón de nuevo.</li></ol>' +
       '<div class="rcn">' + campo('rcU', 'N° de solicitud', '', 'numeric') + '<button id="rcG" class="rcok">Guardar número</button></div></div>');
     var dirs = {}; juntos.forEach(function (y) { dirs[y.pozo] = RC.d.dirs[y.pozo] || ''; });
     function sel() { return juntos.filter(function (y) { return y === x || (document.querySelector('[data-pz="' + y.pozo + '"]') || {}).checked; }); }
@@ -1363,6 +1374,8 @@ h2{color:#0a2450}
       sel().forEach(function (y) { var d = dirs[y.pozo].trim(); if (d !== (RC.d.dirs[y.pozo] || '')) p.push(rpc('scada_rec_direccion_guarda', { pant: y.org, pz: y.pozo, dir: d }).then(function () { RC.d.dirs[y.pozo] = d; })); });
       Promise.all(p).catch(function (e) { if ($('rcE')) $('rcE').textContent = 'Los datos se copiaron, pero no quedaron guardados para la próxima: ' + e.message; });
     };
+    /* si no falta nada, no hay que revisar nada acá: sale directo */
+    if (datos().falta.length) estSD('Completá la dirección y tocá <b>Abrir Service Desk</b>. Queda guardada: la próxima vez sale directo.'); else $('rcOk').click();
     $('rcG').onclick = function () {
       var n = v('rcU').replace(/\D/g, ''); if (n.length < 3) { $('rcE').textContent = 'Escribí el número de solicitud que te dio Service Desk.'; $('rcE').scrollIntoView({ block: 'center' }); return; }
       $('rcG').disabled = true; rpc('scada_reclamo_guarda', { pant: x.org, pzs: sel().map(function (y) { return y.pozo; }), num: n }).then(function () { RC.act = false; return cargarRec(true); }).then(cerrarHoja).catch(function (e) { $('rcG').disabled = false; $('rcE').textContent = 'No se pudo guardar: ' + e.message; });
