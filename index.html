@@ -1293,25 +1293,33 @@ h2{color:#0a2450}
     return rpc('scada_reclamos').then(function (j) {
       j.fallas = j.fallas.filter(function (x) { return !pantMala(x.pant); }).map(function (x) { return { org: x.pant, pant: canon(x.pant), base: codigoDe(x.pant), pozo: x.pozo, desde: new Date(x.desde).getTime() }; });
       j.reclamos = j.reclamos.map(function (x) { return { id: x.id, org: x.pant, pant: canon(x.pant), base: codigoDe(x.pant), pozo: x.pozo, numero: x.numero, creado: new Date(x.creado).getTime(), al: x.al }; });
-      RC.d = j; RC.act = false; var cb = actual === VG || esp(actual) ? null : codigoDe(actual); if (cb && $('notif')) mostrarAviso(cb, false);
-    }).catch(function (e) { RC.act = false; if (e.message === '404') RC.no = true; });
+      RC.d = j; RC.act = false; RC.err = ''; if (j.listo === false && (RC.vez = (RC.vez || 0) + 1) < 30) setTimeout(function () { cargarRec(true); }, 1500); else RC.vez = 0;
+      var cb = actual === VG || esp(actual) ? null : codigoDe(actual); if (cb && $('notif')) mostrarAviso(cb, false);
+    }).catch(function (e) {
+      RC.act = false; if (e.message === '404') RC.no = true; if (!RC.d) RC.err = RC.no ? 'Falta correr “Supabase reclamos.sql” en el Supabase del SCADA. Después, recargá esta página.' : 'No se pudieron leer los reclamos: ' + e.message + '. Se vuelve a intentar solo.';
+      var cb = actual === VG || esp(actual) ? null : codigoDe(actual); if (cb && $('notif')) mostrarAviso(cb, false);
+    });
   }
   function recDe(b) {
-    if (!RC.d) return { f: [], r: [] }; var R = RC.d.reclamos.filter(function (x) { return x.base === b; });
-    return { r: R, f: RC.d.fallas.filter(function (x) { return x.base === b && Date.now() - x.desde >= RC.d.horas * 36e5 && !R.some(function (y) { return y.pozo === x.pozo && y.pant === x.pant; }); }) };
+    if (!RC.d) return { f: [], r: [], e: [] }; var R = RC.d.reclamos.filter(function (x) { return x.base === b; });
+    var F = RC.d.fallas.filter(function (x) { return x.base === b && !R.some(function (y) { return y.pozo === x.pozo && y.pant === x.pant; }); }), va = function (x) { return Date.now() - x.desde >= RC.d.horas * 36e5; };
+    /* f: para reclamar · e: en falla, todavía no llegan a las horas */
+    return { r: R, f: F.filter(va), e: F.filter(function (x) { return !va(x); }) };
   }
-  function tiempoTx(ms) { var h = Math.floor(ms / 36e5), d = Math.floor(h / 24); return d ? d + (d === 1 ? ' día' : ' días') + (h % 24 ? ' ' + h % 24 + ' h' : '') : h + ' h'; }
+  function tiempoTx(ms) { if (ms < 36e5) return Math.max(1, Math.round(ms / 6e4)) + ' min'; var h = Math.floor(ms / 36e5), d = Math.floor(h / 24); return d ? d + (d === 1 ? ' día' : ' días') + (h % 24 ? ' ' + h % 24 + ' h' : '') : h + ' h'; }
   function recHtml(b) {
+    if (RC.err) return '<div id="nCu" class="xs"><div class="xr" style="color:#a31515">' + esc(RC.err) + '</div></div>';
     var X = recDe(b), c = function (x, cl, h) { return tarjAviso({ k: x.pant + '|' + x.pozo, pozo: x.pozo, pant: x.pant }, cl, h); };
-    return '<div id="nCu" class="xs"><div class="xr">' + [X.f.length ? X.f.length + (X.f.length === 1 ? ' pozo para reclamar' : ' pozos para reclamar') : '', X.r.length ? X.r.length + (X.r.length === 1 ? ' ya reclamado' : ' ya reclamados') : ''].filter(Boolean).join(' · ') + '</div><div class="xl">' +
+    return '<div id="nCu" class="xs"><div class="xr">' + [X.f.length ? X.f.length + (X.f.length === 1 ? ' pozo para reclamar' : ' pozos para reclamar') : '', X.r.length ? X.r.length + (X.r.length === 1 ? ' ya reclamado' : ' ya reclamados') : '', X.e.length ? X.e.length + ' con falla de menos de ' + RC.d.horas + ' horas' : ''].filter(Boolean).join(' · ') + '</div><div class="xl">' +
       X.f.map(function (x) { return c(x, 'v', '<span class="xp v">Falla de nodo hace ' + tiempoTx(Date.now() - x.desde) + '</span><em>Desde el ' + hhmm(x.desde, true) + '</em><button class="rcb" data-rp="' + esc(x.pant + '|' + x.pozo) + '">Preparar reclamo</button>'); }).join('') +
+      X.e.map(function (x) { return c(x, 'g', '<span class="xp">Falla de nodo hace ' + tiempoTx(Date.now() - x.desde) + '</span><em>Desde el ' + hhmm(x.desde, true) + ' · llega a las ' + RC.d.horas + ' horas ' + (new Date(x.desde + RC.d.horas * 36e5).toDateString() === new Date().toDateString() ? 'a las ' : 'el ') + hhmm(x.desde + RC.d.horas * 36e5, new Date(x.desde + RC.d.horas * 36e5).toDateString() !== new Date().toDateString()) + '</em><button class="rcb s" data-re="' + esc(x.pant + '|' + x.pozo) + '">Reclamar igual</button>'); }).join('') +
       X.r.map(function (x) { var ok = x.al === 0 || x.al === 3; return c(x, ok ? 'b' : 'g', '<span class="xp ' + (ok ? 'xok' : 'v') + '">Reclamado N° ' + esc(x.numero) + '</span><em>El ' + hhmm(x.creado, true) + ' · ' + (ok ? '<strong>El nodo ya volvió a comunicar</strong>' : 'sigue sin comunicar') + '</em><a class="rcb s" target="_blank" rel="noopener" href="' + SDESK + 'requests/show/index/id/' + encodeURIComponent(x.numero) + '">Ver en Service Desk</a> <button class="rcb s" data-rq="' + x.id + '">' + (ok ? 'Listo, quitar' : 'Quitar') + '</button>'); }).join('') +
       '</div><div class="xf"><small>Pozos con más de ' + RC.d.horas + ' horas seguidas de falla de nodo.</small></div></div>';
   }
   function recAtar(el, b) {
     Array.prototype.forEach.call(el.querySelectorAll('.rcb'), function (x) {
       x.onclick = function (ev) {
-        ev.stopPropagation(); var p = x.getAttribute('data-rp'), q = x.getAttribute('data-rq');
+        ev.stopPropagation(); var p = x.getAttribute('data-rp') || x.getAttribute('data-re'), q = x.getAttribute('data-rq');
         if (p) recForm(b, p); else if (q) {
           if (x.textContent !== 'Tocá de nuevo') { x.textContent = 'Tocá de nuevo'; setTimeout(function () { if (x.isConnected) mostrarAviso(b, false); }, 4000); return; }
           x.disabled = true; rpc('scada_reclamo_cierra', { i: +q }).then(function () { return cargarRec(true); }).catch(function (e) { x.textContent = e.message; });
@@ -1321,7 +1329,7 @@ h2{color:#0a2450}
   }
   /* arma el reclamo: se revisa acá, se copia y el favorito "Completar reclamo" lo pega en Service Desk. No envía nada */
   function recForm(b, clave) {
-    var F = recDe(b).f, x = F.filter(function (y) { return y.pant + '|' + y.pozo === clave; })[0]; if (!x) return; var C = RC.d.contactos[b] || {}, juntos = F.filter(function (y) { return y.pant === x.pant; });
+    var Z = recDe(b), F = Z.f.concat(Z.e), x = F.filter(function (y) { return y.pant + '|' + y.pozo === clave; })[0]; if (!x) return; var C = RC.d.contactos[b] || {}, juntos = F.filter(function (y) { return y.pant === x.pant; });
     var campo = function (id, t, v, m) { return '<label class="rf"><span>' + t + '</span><input id="' + id + '" value="' + esc(v || '') + '"' + (m ? ' inputmode="' + m + '"' : '') + ' autocomplete="off"></label>'; };
     abrirHoja('Reclamo de falla de nodo · ' + b, '<div class="rcf">' +
       (juntos.length > 1 ? '<h3>Pozos del reclamo</h3><div class="hnota">Hay más pozos caídos en ' + esc(x.pant.split(' - ').slice(2).join(' - ')) + '. Los que cayeron a la misma hora ya vienen marcados.</div><div class="rcp">' + juntos.map(function (y) { return '<label><input type="checkbox" data-pz="' + esc(y.pozo) + '"' + (y === x ? ' checked disabled' : Math.abs(y.desde - x.desde) < 36e5 ? ' checked' : '') + '> ' + esc(y.pozo) + '</label>'; }).join('') + '</div>' : '') +
@@ -1364,7 +1372,7 @@ h2{color:#0a2450}
   function mostrarAviso(b, vibrar) {
     var el = $('notif'); if (!el) return; AV.mostrado = b;
     var est = sinVer(b, 'estado').reverse(), com = sinVer(b, 'com').reverse(), E = tecDe(b, 'e'), H = tecDe(b, 'h');
-    var B = [{ k: 'c', n: est.length || com.length, t: est.length ? 'Cambios de estado' : 'Comunicación', nu: est.length || com.length }, { k: 'e', n: E.length, t: 'Eléctricos', nu: tecNuevos(b, 'e') }, { k: 'h', n: H.length, t: 'Caudal y presión', nu: tecNuevos(b, 'h') }, { k: 'r', n: recDe(b).f.length + recDe(b).r.length, t: 'Reclamos', nu: recDe(b).f.length }].filter(function (x) { return x.n; });
+    var B = [{ k: 'c', n: est.length || com.length, t: est.length ? 'Cambios de estado' : 'Comunicación', nu: est.length || com.length }, { k: 'e', n: E.length, t: 'Eléctricos', nu: tecNuevos(b, 'e') }, { k: 'h', n: H.length, t: 'Caudal y presión', nu: tecNuevos(b, 'h') }, { k: 'r', n: RC.err ? '!' : recDe(b).f.length + recDe(b).r.length + recDe(b).e.length, t: 'Reclamos', nu: RC.err ? 1 : recDe(b).f.length }].filter(function (x) { return x.n; });
     if (!B.length) { el.innerHTML = ''; return; }
     var ab = B.filter(function (x) { return AV.todo === b + '|' + x.k; })[0], cu = '';
     if (ab && ab.k === 'r') cu = recHtml(b);
